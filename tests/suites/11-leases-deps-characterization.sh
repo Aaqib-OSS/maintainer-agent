@@ -915,14 +915,17 @@ wn_expect "no queue: rules without merge_queue merge as they always did" 0 'merg
     && [ ! -e "$wn/d/state-reads" ] && [ ! -e "$wn/d/sleeps" ] && [ ! -e "$wn/state/receipts/8.json" ] \
     && ok "no queue: --delete-branch stays, nothing is read back, nothing is waited for, the receipt is removed" \
     || bad "no queue: the merge changed: $(grep -- 'pr merge' "$wn/d/calls")"
-# 5. update under a queue exits 3 and takes no window.
+# 5. update on a base with a merge queue is an update like any other (sysknife#914: the base wants an
+# up-to-date branch too, so a pull request there is BEHIND and the refusal left it no way forward).
+# It reads no rules, makes its one PUT and keeps the window for the merge that follows.
 wn_queue OPEN
 out="$(wn_qgate me update 7)"; rc=$?
-wn_expect "queue: update exits 3 with the queue message" 3 'will not update #7: this branch uses a merge queue; the pull request is not BEHIND and needs no update' 0 0
-[ ! -e "$wn_win" ] && ok "queue: and the refused update holds no window" || bad "queue: a refused update took the window: $(cat "$wn_win")"
+wn_expect "queue: update puts the branch like on any other base" 0 '#7 updated: new head' 1 0
+[ "$(jget "$wn_win" note)" = 'update #7' ] && ok "queue: and the update keeps its window for the merge" || bad "queue: the update left no window of its own: $(cat "$wn_win" 2>/dev/null)"
+! grep -q 'rules/branches' "$wn/d/calls" && ok "queue: update never read the rules of the base branch" || bad "queue: update read the rules: $(grep 'rules/branches' "$wn/d/calls")"
 wn_queue OPEN; wn_lease run take --window --for 'merge #3' >/dev/null
 out="$(wn_qgate me update 7)"; rc=$?
-wn_expect "queue: the queue refusal is what another actor's window hides: still exit 3 with the queue message" 3 'this branch uses a merge queue' 0 0
+wn_expect "queue: another actor's window still stops the update, as on any other base" 3 'will not update #7: another actor holds the merge window' 0 0
 [ "$(jget "$wn_win" note)" = 'merge #3' ] && ok "queue: and the holder's window is untouched" || bad "queue: the refusal changed the window: $(cat "$wn_win")"
 rm -rf "$wn"
 
@@ -1012,12 +1015,14 @@ cat > "$stub_dir/depsfx.py" <<'PYEOF'
 
 author, cross, howner, hname, state, merge, mergeable, title, branch: the pr view.
 checks: comma list of name:CONCLUSION (empty = still running) or status:name:STATE.
-msg: group | patch | major | digest | none | malformed. commits: comma list of
+msg: group | patch | major | digest | uv | uvmajor | uvtyped | uvother | uvunder | none | malformed. commits: comma list of
 dep | human:<login> | unsigned | botcommitter | botcommitter-signed | committer:<login>
 (Dependabot's authorship, signed, committed by <login>); the last one
 is the head. rawchecks: a JSON list of rollup entries appended to checks.
-asks: comma list of <login>@before|after, each a `@dependabot rebase` comment.
-reply: a comment by dependabot[bot] posted after every ask. diff: a patch file.
+asks, recreates: comma lists of <login>@before|after|fresh|old, each a `@dependabot rebase` (asks) or
+`@dependabot recreate` (recreates) comment. before and after sit a day either side of the head, in October;
+fresh is an hour old and old is eight hours old, both after the head, because the wait is read against the clock.
+reply: a comment by dependabot[bot] half an hour after the last ask. diff: a patch file.
 """
 import json, os, shutil, sys
 from datetime import datetime, timedelta, timezone
@@ -1025,8 +1030,8 @@ from datetime import datetime, timedelta, timezone
 d, pr, *kv = sys.argv[1:]
 o = dict(a.split("=", 1) for a in kv)
 BLOCK = "\n---\nupdated-dependencies:\n{}...\n\nSigned-off-by: dependabot[bot] <support@github.com>"
-def member(name, ver, kind):
-    out = f"- dependency-name: {name}\n  dependency-version: {ver}\n  dependency-type: direct:production\n"
+def member(name, ver, kind, typ="direct:production"):
+    out = f"- dependency-name: {name}\n  dependency-version: {ver}\n  dependency-type: {typ}\n"
     return out + (f"  update-type: version-update:semver-{kind}\n" if kind else "")
 MSGS = {
     "group": ("Bumps the cargo-minor-patch group with 3 updates in the / directory.\n\n"
@@ -1044,6 +1049,12 @@ MSGS = {
               + BLOCK.format(member("serde", "2.0.0", "major"))),
     "digest": "Bumps library/debian from `7c7b2c9` to `7ff6ba3`.\n"
               + BLOCK.format(member("library/debian", "bookworm-slim", "")),
+    # uv.lock bumps: an indirect dependency carries no update-type, and its old version is not in the message.
+    "uv": "Bumps filelock from 4.2.4 to 4.3.0.\n" + BLOCK.format(member("filelock", "4.3.0", "", "indirect")),
+    "uvmajor": "Bumps filelock from 4.2.4 to 5.0.0.\n" + BLOCK.format(member("filelock", "5.0.0", "", "indirect")),
+    "uvtyped": "Bumps filelock from 4.2.4 to 4.3.0.\n" + BLOCK.format(member("filelock", "4.3.0", "minor", "indirect")),
+    "uvother": "Bumps filelock from 4.2.4 to 9.9.9.\n" + BLOCK.format(member("filelock", "9.9.9", "", "indirect")),
+    "uvunder": "Bumps typing_extensions from 4.0.0 to 4.1.0.\n" + BLOCK.format(member("typing_extensions", "4.1.0", "", "indirect")),
     "none": "Bumps tauri from 2.12.4 to 2.12.5.\n\nSigned-off-by: dependabot[bot] <support@github.com>",
     "malformed": "Bumps tauri.\n" + BLOCK.format(member("tauri", "2.12.5", "patch") + "garbage line\n"),
 }
@@ -1089,15 +1100,25 @@ with open(os.path.join(d, f"commits-{pr}.ndjson"), "w") as f:
                 c.update(committer=k[10:], verified=True)
             f.write(json.dumps(c) + "\n")
 with open(os.path.join(d, f"comments-{pr}.ndjson"), "w") as f:
-    asks = [a for a in o.get("asks", "").split(",") if a]
-    for i, a in enumerate(asks):
-        who, when = a.split("@")
-        t = t0 + timedelta(hours=1 + i) if when == "after" else t0 - timedelta(hours=1 + i)
-        f.write(json.dumps({"user": who, "body": "@dependabot rebase", "created_at": iso(t),
-                            "html_url": f"https://x/{pr}#{i}"}) + "\n")
+    now = datetime.now(timezone.utc)
+    def stamp(when, i):
+        if when == "fresh":
+            return now - timedelta(hours=1, minutes=i)
+        if when == "old":
+            return now - timedelta(hours=8, minutes=i)
+        return t0 + timedelta(hours=1 + i) if when == "after" else t0 - timedelta(hours=1 + i)
+    stamps = []
+    for key, text in (("asks", "@dependabot rebase"), ("recreates", "@dependabot recreate")):
+        for i, a in enumerate(x for x in o.get(key, "").split(",") if x):
+            who, when = a.split("@")
+            t = stamp(when, i)
+            stamps.append(t)
+            f.write(json.dumps({"user": who, "body": text, "created_at": iso(t),
+                                "html_url": f"https://x/{pr}#{key}{i}"}) + "\n")
     if "reply" in o:
         f.write(json.dumps({"user": "dependabot[bot]", "body": o["reply"],
-                            "created_at": iso(t0 + timedelta(hours=9)), "html_url": "https://x/r"}) + "\n")
+                            "created_at": iso(max(stamps) + timedelta(minutes=30) if stamps else t0 + timedelta(hours=9)),
+                            "html_url": "https://x/r"}) + "\n")
 shutil.copy(o["diff"], os.path.join(d, f"diff-{pr}.patch"))
 PYEOF
 cat > "$stub_dir/gh" <<'GHEOF'
@@ -1167,11 +1188,11 @@ check "a BEHIND pull request with no rebase request needs one" "$(next_of "$out"
 grep -q 'then: maintainer deps rebase 690' <<<"$out" && ok "and the block names the command" || bad "no rebase command: $out"
 dreset; dpr 690 merge=DIRTY
 check "a DIRTY pull request needs a rebase" "$(next_of "$(deps_run -- 690)" 690)" "rebase"
-dreset; dpr 690 merge=BEHIND asks=owner@after
+dreset; dpr 690 merge=BEHIND asks=owner@fresh
 out="$(deps_run -- 690)"
-check "a rebase asked for after the head is a wait" "$(next_of "$out" 690)" "wait"
+check "a rebase asked for after the head, an hour ago, is a wait" "$(next_of "$out" 690)" "wait"
 grep -q 'has not pushed since' <<<"$out" && ok "and it says the ask is outstanding" || bad "the wait does not say why: $out"
-dreset; dpr 690 merge=BEHIND asks=owner@after reply="Looks like this PR is already up-to-date with main!"
+dreset; dpr 690 merge=BEHIND asks=owner@fresh reply="Looks like this PR is already up-to-date with main!"
 grep -q 'Dependabot replied: Looks like this PR' <<<"$(deps_run -- 690)" \
     && ok "a reply from Dependabot after the ask is shown, so a refusal does not read as a wait" \
     || bad "Dependabot's reply to the ask was not shown"
@@ -1179,6 +1200,39 @@ dreset; dpr 690 merge=BEHIND asks=owner@before
 check "a rebase asked for before the current head is spent: ask again" "$(next_of "$(deps_run -- 690)" 690)" "rebase"
 dreset; dpr 690 merge=BEHIND asks=carla@after
 check "somebody else's rebase request is not this account's" "$(next_of "$(deps_run -- 690)" 690)" "rebase"
+
+# An ask Dependabot never answers. Four sysknife pull requests sat 44 hours behind a rebase it did not act
+# on, and `deps` said wait the whole time. After DEPS_REBASE_WAIT_HOURS (6) the next step is one recreate,
+# and a recreate left as long again goes to a person.
+dreset; dpr 690 merge=BEHIND asks=owner@old
+out="$(deps_run -- 690)"
+check "a rebase unanswered for eight hours needs a recreate, not another wait" "$(next_of "$out" 690)" "recreate"
+grep -q 'then: maintainer deps recreate 690' <<<"$out" && ok "and the block names the command" || bad "no recreate command: $out"
+grep -q 'is more than 6h old and Dependabot has not pushed' <<<"$out" \
+    && ok "and says why: the patience, and that nothing was pushed" || bad "the recreate does not say why: $out"
+check "the patience is a setting: at 12 hours the same ask is still a wait" \
+    "$(next_of "$(deps_run MAINTAINER_DEPS_REBASE_WAIT_HOURS=12 -- 690)" 690)" "wait"
+dreset; dpr 690 merge=BEHIND asks=owner@fresh
+check "and at no patience at all a fresh ask is already a recreate" \
+    "$(next_of "$(deps_run MAINTAINER_DEPS_REBASE_WAIT_HOURS=0 -- 690)" 690)" "recreate"
+dreset; dpr 690 merge=BEHIND asks=owner@old recreates=owner@fresh
+out="$(deps_run -- 690)"
+check "a recreate asked an hour ago is a wait" "$(next_of "$out" 690)" "wait"
+grep -q 'a recreate was asked for at' <<<"$out" && ok "and the wait names the recreate" || bad "the wait names no recreate: $out"
+dreset; dpr 690 merge=BEHIND asks=owner@old recreates=owner@old
+out="$(deps_run -- 690)"
+check "a recreate unanswered for eight hours goes to a person" "$(next_of "$out" 690)" "human"
+grep -q 'ignored a rebase and then a recreate' <<<"$out" && ok "and says Dependabot ignored both" || bad "the human step does not say why: $out"
+dreset; dpr 690 merge=BEHIND asks=owner@old recreates=carla@old
+check "somebody else's recreate request is not this account's" "$(next_of "$(deps_run -- 690)" 690)" "recreate"
+dreset; dpr 690 merge=BEHIND asks=owner@old recreates=owner@before
+check "a recreate asked for before the current head is spent" "$(next_of "$(deps_run -- 690)" 690)" "recreate"
+dreset; dpr 690 merge=BEHIND commits=dep,human:carla asks=owner@old
+case "$(next_of "$(deps_run -- 690)" 690)" in "review as a contributor PR"*) ok "a branch with somebody's commit never reaches recreate, which would overwrite it" ;;
+    *) bad "a person's edit on the branch reached the recreate step" ;; esac
+dreset; dpr 690 merge=BEHIND asks=owner@old reply="Looks like this PR is already up-to-date with main!"
+grep -q 'Dependabot replied: Looks like this PR' <<<"$(deps_run -- 690)" \
+    && ok "a reply to the ask is still shown when the step is a recreate" || bad "the reply was dropped on the recreate step"
 
 # CI. A running check has conclusion "", an empty string (MISTAKES 6c).
 dreset; dpr 691 checks=rust:SUCCESS,frontend:
@@ -1261,6 +1315,42 @@ out="$(deps_run -- 689)"
 check "a base image that changes tag with no update-type goes to a person" "$(next_of "$out" 689)" "human"
 grep -q 'library/debian carries no update-type' <<<"$out" && ok "naming the member it could not classify" \
     || bad "the retag was not explained: $out"
+# A uv.lock bump. Dependabot writes no update-type for an indirect dependency and leaves the old version out
+# of the message, so the class comes from the two versions the classifier read off the lockfile diff
+# (mojo-dllm#326 sat with a person for days on "its semver class is unknown").
+uvf="$dp/uv11"; rm -rf "$uvf"
+MX_TREE="$root" python3 -B "$suite_root/tests/test_uv_lock.py" --write-fixtures "$uvf" || bad "could not write the uv.lock fixtures"
+uv_args=("title=build(deps): bump filelock from 4.2.4 to 4.3.0" branch=dependabot/uv/filelock-4.3.0)
+dreset; DPR_DIFF="$uvf/uv.patch" dpr 696 msg=uv "${uv_args[@]}"
+out="$(deps_run -- 696)"
+check "a lock-only uv bump with no update-type is ready to verify, its class read from the lock" "$(next_of "$out" 696)" "verify"
+grep -qx '  lock: filelock 4.2.4 -> 4.3.0 (minor)' <<<"$out" && grep -qx '  lock adds: newdep 1.0' <<<"$out" \
+    && ok "and it prints the version that moved, with its class, and the package the lock brought" \
+    || bad "the lock lines are missing: $out"
+check "DEPS_AUTOMERGE=patch does not take that minor" "$(next_of "$(deps_run MAINTAINER_DEPS_AUTOMERGE=patch -- 696)" 696)" "human"
+grep -qx '    why: filelock is semver-minor and DEPS_AUTOMERGE=patch' <<<"$(deps_run MAINTAINER_DEPS_AUTOMERGE=patch -- 696)" \
+    && ok "naming the class it computed" || bad "the lock's class is not named in the reason"
+dreset; DPR_DIFF="$uvf/uv-major.patch" dpr 696 msg=uvmajor "${uv_args[@]}"
+out="$(deps_run -- 696)"
+check "a lock bump that is semver-major goes to a person" "$(next_of "$out" 696)" "human"
+grep -qx '    why: filelock is semver-major' <<<"$out" && ok "as a major" || bad "the major lock bump is not named as one: $out"
+dreset; DPR_DIFF="$uvf/uv.patch" dpr 696 msg=uvtyped "${uv_args[@]}"
+check "a lock bump whose commit gives the update-type uses it" "$(next_of "$(deps_run -- 696)" 696)" "verify"
+dreset; DPR_DIFF="$uvf/uv-two.patch" dpr 696 msg=uv "${uv_args[@]}"
+out="$(deps_run -- 696)"
+check "a lock that moves a package the commit does not name goes to a person" "$(next_of "$out" 696)" "human"
+grep -qx '    why: the lock moves anyio 4.1.0 -> 4.2.0, which the commit message does not name' <<<"$out" \
+    && ok "naming it" || bad "the unnamed move is not explained: $out"
+dreset; DPR_DIFF="$uvf/uv.patch" dpr 696 msg=uvother "${uv_args[@]}"
+out="$(deps_run -- 696)"
+check "a member whose version is not the one the lock moved to has no class" "$(next_of "$out" 696)" "human"
+grep -q 'filelock carries no update-type' <<<"$out" && ok "and it says so" || bad "the mismatched member is not explained: $out"
+dreset; DPR_DIFF="$uvf/uv-under.patch" dpr 696 msg=uvunder "title=build(deps): bump typing_extensions from 4.0.0 to 4.1.0" branch=dependabot/uv/typing_extensions-4.1.0
+check "a member named with an underscore matches the lock's normalised name" "$(next_of "$(deps_run -- 696)" 696)" "verify"
+cat "$uvf/uv.patch" "$dp/docker.patch" > "$dp/uv-and-docker.patch"
+dreset; DPR_DIFF="$dp/uv-and-docker.patch" dpr 696 msg=uv "${uv_args[@]}"
+check "a lock bump beside another file does not borrow the lock's class" "$(next_of "$(deps_run -- 696)" 696)" "human"
+
 # Only a diff that is nothing but digest moves: a lockfile beside it, or a
 # Dockerfile change that adds no image at all, is not that shape.
 cat "$dp/docker.patch" "$dp/lock.patch" > "$dp/docker-and-lock.patch"
@@ -1462,6 +1552,56 @@ dreset; dpr 690 merge=BEHIND; : > "$DD/fail-comments-690"
 out="$(deps_run -- rebase 690)"; rc=$?
 [ "$rc" != 0 ] && grep -q 'nothing was posted' <<<"$out" && [ ! -e "$DD/posted-690" ] \
     && ok "rebase refuses when it cannot read whether it already asked" || bad "rebase asked blind (rc=$rc): $out"
+echo "== maintainer deps recreate: the second ask, only after a rebase went unanswered =="
+dreset; dpr 690 merge=BEHIND asks=owner@old
+out="$(deps_run -- recreate 690)"; rc=$?
+if [ "$rc" = 0 ] && grep -q 'asked Dependabot to recreate' <<<"$out" && [ "$(wc -l < "$DD/posted-690")" = 1 ]; then
+    ok "a BEHIND pull request whose rebase went unanswered gets one @dependabot recreate, read back"
+else
+    bad "the recreate did not go out once (rc=$rc): $out"
+fi
+grep -qF -- '-f body=@dependabot recreate' "$DD/posted-690" && grep -q 'repos/o/r/issues/690/comments' "$DD/posted-690" \
+    && ok "posted with -f, so the leading @ is text and not a file name" || bad "the post was not -f body=@dependabot recreate: $(cat "$DD/posted-690")"
+grep -qE 'update-branch|pr merge|pr edit|pr close' "$DD/calls" \
+    && bad "deps recreate reached for the pull request itself: $(grep -E 'update-branch|pr merge|pr edit|pr close' "$DD/calls" | head -1)" \
+    || ok "and it never closes, edits or updates the pull request"
+out="$(deps_run -- recreate 690)"; rc=$?
+[ "$rc" != 0 ] && grep -q 'already asked' <<<"$out" && [ "$(wc -l < "$DD/posted-690")" = 1 ] \
+    && ok "a second recreate at the same head is refused and posts nothing" || bad "recreate asked twice at one head (rc=$rc): $out"
+dreset; dpr 690 merge=BEHIND
+out="$(deps_run -- recreate 690)"; rc=$?
+[ "$rc" != 0 ] && grep -q 'run maintainer deps rebase 690' <<<"$out" && [ ! -e "$DD/posted-690" ] \
+    && ok "a recreate with no rebase asked first is refused, and points at the rebase" \
+    || bad "recreate was asked before any rebase (rc=$rc): $out"
+dreset; dpr 690 merge=BEHIND asks=owner@fresh
+out="$(deps_run -- recreate 690)"; rc=$?
+[ "$rc" != 0 ] && grep -q 'less than 6h old' <<<"$out" && [ ! -e "$DD/posted-690" ] \
+    && ok "a recreate over a rebase that may still be answered is refused" || bad "recreate overwrote a fresh rebase (rc=$rc): $out"
+for case in "merge=CLEAN|not BEHIND or DIRTY" "commits=dep,human:carla|not a verified Dependabot" \
+            "author=carla|not a verified Dependabot" "cross=true howner=mallory|a fork head" "state=CLOSED|CLOSED"; do
+    args="${case%%|*}" want="${case#*|}"
+    dreset; read -r -a fx <<<"$args"; dpr 690 merge=BEHIND asks=owner@old "${fx[@]}"
+    out="$(deps_run -- recreate 690)"; rc=$?
+    [ "$rc" != 0 ] && grep -q "$want" <<<"$out" && [ ! -e "$DD/posted-690" ] \
+        && ok "recreate refuses with $args, and posts nothing" || bad "recreate with $args (rc=$rc): $out"
+done
+dreset; dpr 690 merge=BEHIND asks=owner@old; mkdir -p "$DD/state/leases"
+printf '{"holder":"interactive","kind":"interactive","note":"reading the bump","acquired":%s,"renewed":%s,"ttl_seconds":3600}\n' \
+    "$(date +%s)" "$(date +%s)" > "$DD/state/leases/pr-690.json"
+out="$(deps_run MAINTAINER_IN_RUN=deps/review -- recreate 690)"; rc=$?
+[ "$rc" != 0 ] && grep -q 'reading the bump' <<<"$out" && [ ! -e "$DD/posted-690" ] \
+    && ok "recreate refuses a pull request another actor has leased" || bad "recreate asked on a leased pull request (rc=$rc): $out"
+rm -f "$DD/state/leases/pr-690.json"
+dreset; dpr 690 merge=BEHIND asks=owner@old
+out="$(deps_run MAINTAINER_POST=off -- recreate 690)"; rc=$?
+[ "$rc" = 0 ] && grep -q 'would ask Dependabot to recreate #690' <<<"$out" && [ ! -e "$DD/posted-690" ] \
+    && ok "at POST=off it says what it would post and posts nothing" || bad "POST=off recreate (rc=$rc): $out"
+dreset; dpr 690 merge=BEHIND asks=owner@old; : > "$DD/swallow-690"
+out="$(deps_run -- recreate 690)"; rc=$?
+[ "$rc" != 0 ] && grep -q 'could not read a recreate request' <<<"$out" \
+    && ok "a recreate that cannot be read back is reported as not done" || bad "an unread recreate reported success (rc=$rc): $out"
+out="$(deps_run -- recreate)"; rc=$?
+[ "$rc" != 0 ] && ok "recreate with no pull request number is a usage error" || bad "recreate with no number exited 0: $out"
 for pdj in "$root"/profiles/*/deny.json; do
     pn="$(basename "$(dirname "$pdj")")"; w="$stub_dir/wall-$pn/settings.json"
     [ -f "$w" ] || { bad "$pn: no rendered wall to read"; continue; }
@@ -1637,6 +1777,22 @@ echo "== refresh() notes a PR head it could not fetch =="
 MX_TREE="$root" python3 -B "$suite_root/tests/test_refresh_pr_fetch.py" >/dev/null 2>&1 \
     && ok "refresh() notes a PR head that could not be fetched, and adds no note when it can" \
     || bad "refresh() does not note a stale pN, or notes a fetched head (tests/test_refresh_pr_fetch.py)"
+
+echo "== refresh() heals a pN branch whose commit a power cut took =="
+# Only this line runs tests/test_refresh_broken_refs.py: a python file under tests/ runs only
+# when a case names it. The count is asserted because a file that selects no test also exits 0.
+heal_out="$(MX_TREE="$root" python3 -B "$suite_root/tests/test_refresh_broken_refs.py" 2>&1)"; heal_rc=$?
+[ "$heal_rc" = 0 ] && grep -q '^Ran 8 tests' <<<"$heal_out" \
+    && ok "refresh() drops a pN branch whose commit is gone, keeps every other ref, and sets core.fsync=all (8 cases)" \
+    || bad "refresh() does not heal a lost pN commit (rc=$heal_rc, tests/test_refresh_broken_refs.py): $(printf '%s' "$heal_out" | tail -3 | tr '\n' ' ' | cut -c1-160)"
+
+echo "== maintainer land: merge what the gate accepts, update one BEHIND pull request, carry the approval =="
+# Only this line runs tests/test_land.py: a python file under tests/ runs only when a case names it.
+# The count is asserted because a file that selects no test also exits 0.
+land_out="$(MX_TREE="$root" python3 -B "$suite_root/tests/test_land.py" 2>&1)"; land_rc=$?
+[ "$land_rc" = 0 ] && grep -q '^Ran 52 tests' <<<"$land_out" \
+    && ok "land merges the first ready pull request, updates one BEHIND one and carries the approval only across a pure merge of the base (52 cases)" \
+    || bad "maintainer land failed its cases (rc=$land_rc, tests/test_land.py): $(printf '%s' "$land_out" | tail -3 | tr '\n' ' ' | cut -c1-160)"
 
 echo "== snapshot() stops when gh cannot list PRs or issues =="
 # Only this line runs tests/test_snapshot_gh_failure.py: a python file under

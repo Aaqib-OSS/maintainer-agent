@@ -10,7 +10,124 @@ middle digit.
 
 ## [Unreleased]
 
+## [0.14.3] - 2026-12-12
+
+### Added
+
+- **`maintainer deps` stops waiting on a Dependabot that does not answer.** Four sysknife pull requests (#915 to #918)
+  sat 44 hours behind a `@dependabot rebase` it never acted on, and `deps` said `next: wait` the whole time, with no
+  way out. A rebase left unanswered for `DEPS_REBASE_WAIT_HOURS` (6) now makes the next step `recreate`: one
+  `maintainer deps recreate <pr>` posts `@dependabot recreate` and reads it back, and the `land` timer does it
+  without a model. A recreate left as long again makes the step `human`, naming both asks. The identity check
+  still comes first, so a branch that carries anybody else's commit goes to review as a contributor's pull request
+  and is never recreated over; the verb keeps every refusal of `deps rebase` and refuses a recreate before an aged
+  rebase. The review prompts name the new step, and the wall probe lists the verb as reachable.
+
+### Fixed
+
+- **A failing magent shell verify was blamed on its container (#392).** `looks_environmental` read the whole clean
+  log, and the shell suite prints its own test of that function as `PASS` lines that quote the shapes it looks for
+  (`ERROR: required tool is missing: cargo`), so every clean run of the full suite held a match. It now drops
+  lines that start with `PASS`, as `first_failure_line` does, and a `FAIL` line that is environmental still counts.
+- **A refused clean run named no failing case.** The refusals tailed five lines, and the last lines of the shell
+  suite are its summary: #391 failed 40 cases and the gate printed none. Both refusals now list up to 20 `FAIL`
+  lines and say how many more there are.
+
+## [0.14.2] - 2026-12-11
+
+### Added
+
+- **`maintainer land`: a merge no longer waits for the next model run.** A review run reads the diff, earns the
+  receipt and approves. What follows is mechanical, and it used to wait hours for the next run: on a base that
+  wants an up-to-date branch every merge makes the other approved pull requests BEHIND, the update restarts their
+  checks and moves their head, and a model then read the same diff and clicked Approve again. The new `land` task
+  of the sysknife, mojo-dllm and magent profiles runs `maintainer land` every twenty minutes without a model. A
+  pass lists the open pull requests, asks `maintainer-merge merge` about each one this account approved at its
+  current head (a `POST=off` rehearsal first) and merges the first one the gate accepts. When none is ready it
+  updates one BEHIND pull request, or one whose required check ended red or cancelled against a tree `main` has
+  since changed. It posts the approval again at the new head only when that head is a merge commit whose first
+  parent is the head this account approved, whose second parent is on the base branch, and whose tree equals the
+  one `git merge-tree --write-tree` makes from those two. A rebase, a conflict resolved by hand or a commit beside
+  the merge leaves the approval to a person, and the pass says so. It updates nothing while another approved pull
+  request waits on checks that started less than `LAND_INFLIGHT_SECONDS` (3600) ago, because the update would make
+  that one BEHIND again. It never updates a Dependabot branch: with `DEPS_AUTOMERGE` set it follows `maintainer
+  deps` (`verify-deps` and an approval, or the one rebase request). Every decision stays the gate's: `land` keeps
+  the receipt, the approval at the exact head, the green board, the merge window, the lease and the refusals.
+  `run.sh` hands the `land` task to `maintainer land` on line 105 and the Rust `run` does the same, the overdue
+  check does not judge it (a laptop asleep through three passes is not a stopped task), and the review prompts now
+  end a run's part at the approval. Because `run.sh` hands the task over before its own identity pin, `land` pins
+  itself: it takes the token of the profile's account into `GH_TOKEN`, refuses when the token resolves to another
+  login (exit 1) and exits 75 when it cannot ask. Covered by 45 unit cases, eleven of them on real git
+  repositories, 25 mutants of the pass and the carry that the cases kill (five more for the pin), three lifecycle cases and eight differential scenarios of the
+  Rust `run` (four more mutants), and one characterization case for the overdue check.
+
+### Fixed
+
+- **An approved pull request on a base with a merge queue and an up-to-date requirement had no way forward.** On
+  sysknife#914 (2026-12-10) `maintainer-merge merge` refused the pull request as BEHIND while `maintainer-merge
+  update` refused it with "this branch uses a merge queue; the pull request is not BEHIND", and its required
+  `security-audit` check was red at the stale head. `update` no longer reads the rules of the base: it brings any
+  BEHIND branch up to date. `merge` accepts BEHIND only when the base has a merge queue, since the queue builds each
+  group on the tip of the base, and it reads the rules for that one state; without a queue BEHIND still refuses.
+  The Rust gate does the same, with four differential scenarios, two mutants (Q11, Q12) and the bash cases that
+  kill three mutants of the two changes.
+
+## [0.14.1] - 2026-12-10
+
+### Added
+
+- **A Dependabot pull request that changes `uv.lock` goes through the same gate as the other bumps.**
+  `maintainer deps` sent every one to a person: the classifier knew no `uv.lock`, and Dependabot's uv updater
+  gives an indirect dependency no `update-type`, so the member had no semver class. The classifier now reads a
+  `uv.lock` diff line by line against an allowlist (a version, a registry source, a file's url and its sha256) and
+  lists each version that moved, the version it replaced and each package the bump brought. The new
+  `scripts/verify_uv_lock.py` parses the lock at the merge base and at the head as TOML and accepts a version
+  moving up with the hashes of that release, a registry package some other package needs, dropped packages and
+  files, rewritten dependency edges and markers, and `revision` going up. It refuses a source other than the
+  PyPI index, a url outside `files.pythonhosted.org/packages/`, a hash that is not sha256, and a hash added to a
+  package that keeps its version. `maintainer-merge verify-deps` asks PyPI about every package of the lock and
+  refuses unless the whole-file reading and the diff name the same packages and hashes, as it does for a
+  requirements file; a host without the script refuses instead of skipping the check. The Rust twin of
+  `maintainer-merge` does the same and has two new refusals, with their messages in the golden file.
+  `maintainer deps` takes the semver class of a lock-only pull request from the old and new versions when the
+  commit gives none, sends semver-major, a version it cannot order and a lock move the commit does not name to a
+  person, and prints the `lock:` and `lock adds:` lines. `MAINTAINER_UV_LOCK_VERIFIER` names the script.
+  On the lock pair of mojo-dllm #326, which `deps` sent to a person (filelock 4.2.4 to 4.3.0, bringing
+  max-shmem-libs 26.6.0), the reader returns those two packages and no others. Covered by 31 unit cases, a block
+  in test suites 05 and 11, eight Rust flow cases, ten differential scenarios and a mutation run of the guards.
+
+### Fixed
+
+- **A power cut no longer wedges a checkout: `refresh` drops a `pN` branch whose commit is gone and hardens git's writes.**
+  On 2026-12-05 the laptop lost power at 21:41:27, 24 seconds after three review runs started. From the next
+  morning every refresh of the mojo-dllm checkout stopped on `fatal: bad object refs/heads/p325`, and five runs
+  failed with an alert until someone repaired the checkout by hand. git's default is
+  `core.fsync=committed,-loose-object`. A fetch of fewer than 100 objects (`fetch.unpackLimit`), which is what a pull
+  request head is, writes loose objects that are not flushed, while the ref that names them is, so a ref can outlive
+  its commit and `git fetch` stops on it because it offers every local branch to the remote.
+  `refresh` now drops each `pN` whose commit is missing (`heal_broken_refs`, noted in the start output; the fetch
+  writes it again while the pull request is open) and sets `core.fsync=all` in the checkout when the owner has not
+  chosen a value, which also covers the agent's own fetches. `main`, other branches and `refs/remotes` are never
+  dropped: git's fetch downloads a lost remote-tracking commit by itself (measured in the test), and a lost `main`
+  needs a person. A check that cannot run raises, so a broken checkout never reads as a healthy one.
+  `tests/test_refresh_broken_refs.py` has eight cases, and each guard in `heal_broken_refs` was mutation-proved.
+
+- **A run no longer skips itself because a person's sessions filled `/tmp`: `TMPDIR` has its own floor, and a refusal logs what fills the mount.**
+  On 2026-12-08 the sysknife review (21:13) and the mojo-dllm review (21:20) stopped with `disk floor: only 4.3 GiB
+  free on /tmp` and `4.4 GiB`, below `MIN_FREE_GIB=10`. That number comes from the state directory and the podman
+  storage (an image of 2.24 GB, cargo targets, trees), which sit on a 916 GB disk. `/tmp` here is a RAM tmpfs of
+  15.2 GiB that interactive sessions share, and a run keeps scratch in it: every model session since the last boot
+  holds 196 KiB there, and the largest tree a run extracts is 62 197 760 bytes. `MIN_FREE_TMP_GIB` (default 1, in
+  each profile with the figures) is the floor of `TMPDIR` alone, validated like `MIN_FREE_GIB` (a whole number of
+  at least 1, at most 999999 with exit 64), and the refusal now names the setting that stopped the run. A refused
+  run also writes `largest under <mount path>: 4.0 GiB <path>, ...` to its log, the four largest entries one level
+  down from `du`, so the next refusal says what filled the mount. Bash and the Rust twin changed together; the
+  characterization, lifecycle and differential suites carry the cases, and `T01` to `T13` in
+  `rust/crates/mx-run/tests/mutants.py` mutation-prove each guard.
+
+
 ## [0.14.0] - 2026-12-07
+
 
 ### Security
 
@@ -2121,7 +2238,10 @@ since 2026-09-02 and this repository since 2026-09-03.
 - `maintainer-repo prune` and `maintainer-merge merge` honour `POST=off`. Both
   write from inside a script, where no deny rule can see them.
 
-[Unreleased]: https://github.com/agentsmith-tools/maintainer-agent/compare/v0.14.0...HEAD
+[Unreleased]: https://github.com/agentsmith-tools/maintainer-agent/compare/v0.14.3...HEAD
+[0.14.3]: https://github.com/agentsmith-tools/maintainer-agent/releases/tag/v0.14.3
+[0.14.2]: https://github.com/agentsmith-tools/maintainer-agent/releases/tag/v0.14.2
+[0.14.1]: https://github.com/agentsmith-tools/maintainer-agent/releases/tag/v0.14.1
 [0.14.0]: https://github.com/agentsmith-tools/maintainer-agent/releases/tag/v0.14.0
 [0.13.0]: https://github.com/agentsmith-tools/maintainer-agent/releases/tag/v0.13.0
 [0.12.0]: https://github.com/agentsmith-tools/maintainer-agent/releases/tag/v0.12.0
