@@ -406,6 +406,8 @@ printf '{"permissions":{"deny":[]}}\n' > "$lk/settings.json"
 # No flock stub here: the suite's global one always succeeds, and this case is about the real lock.
 printf '#!/usr/bin/env bash\ncase "$*" in *"auth switch"*) exit 0;; *"auth token"*) echo TOKENTOKENTOKENTOKEN;; *"api user"*) echo vladimirrott;; esac\n' > "$lk/bin/gh"
 printf '#!/usr/bin/env bash\nexit 0\n' > "$lk/bin/notify-send"
+# XDG_RUNTIME_DIR is this case's own on both calls below. take_host_slot keeps its slot files there, and with
+# the machine's own a timer run that holds the slot parks these cases for LOCK_WAIT (an hour each).
 cat > "$lk/bin/claude" <<LKEOF
 #!/usr/bin/env bash
 # What a pass sees while it runs: is the lease there, and is the lock really held?
@@ -423,11 +425,11 @@ case "\$1" in
 esac
 LKEOF
 chmod +x "$lk/bin/"* "$lk/.local/bin/maintainer"
-PATH="$lk/bin:$lk/.local/bin:$PATH" HOME="$lk" MAINTAINER_NOTIFY=off MAINTAINER_SETTINGS="$lk/settings.json" \
+PATH="$lk/bin:$lk/.local/bin:$PATH" HOME="$lk" XDG_RUNTIME_DIR="$lk/run" MAINTAINER_NOTIFY=off MAINTAINER_SETTINGS="$lk/settings.json" \
     MAINTAINER_STATE_DIR="$lk/state" MAINTAINER_REPO_PATH="$lk_repo" MAINTAINER_GH_TRIES=1 MAINTAINER_GH_BACKOFF=0 \
     bash "$root/lib/run.sh" sysknife review >"$lk/run.out" 2>&1
-[ "$(cat "$lk/lockstate" 2>/dev/null)" = held ] \
-    && ok "the pass ran with run.lock really held (positive control for the cases below)" \
+[ "$(cat "$lk/lockstate" 2>/dev/null)" = held ] && [ -f "$lk/run/maintainer-host/host-run.1.lock" ] \
+    && ok "the pass ran with run.lock really held and its own host slot (positive control for the cases below)" \
     || bad "the pass did not see the lock held: $(cat "$lk/lockstate" 2>&1); $(tail -3 "$lk/run.out")"
 [ "$(jget "$lk/seen.json" task 2>/dev/null)" = review ] && [ "$(jget "$lk/seen.json" run_id 2>/dev/null)" = 2031-02-03T04-05-review ] \
     && ok "while the pass ran, leases/run.json named its task and its run id" \
@@ -440,11 +442,11 @@ first="$(grep -n '^run-lease' "$lk/helper.log" | head -1 | cut -d: -f1)"; starte
     || bad "run-lease is not called ahead of start (run-lease line ${first:-none}, start line ${started:-none})"
 
 # An exit before the run reaches its own cleanup (here the identity gate) still takes the lease down.
-rm -f "$lk/helper.log"; printf '#!/usr/bin/env bash\ncase "$*" in *"auth switch"*) exit 0;; *"api user"*) echo someone-else;; esac\n' > "$lk/bin/gh"
-PATH="$lk/bin:$lk/.local/bin:$PATH" HOME="$lk" MAINTAINER_NOTIFY=off MAINTAINER_SETTINGS="$lk/settings.json" \
+rm -rf "$lk/helper.log" "$lk/run"; printf '#!/usr/bin/env bash\ncase "$*" in *"auth switch"*) exit 0;; *"api user"*) echo someone-else;; esac\n' > "$lk/bin/gh"
+PATH="$lk/bin:$lk/.local/bin:$PATH" HOME="$lk" XDG_RUNTIME_DIR="$lk/run" MAINTAINER_NOTIFY=off MAINTAINER_SETTINGS="$lk/settings.json" \
     MAINTAINER_STATE_DIR="$lk/state" MAINTAINER_REPO_PATH="$lk_repo" MAINTAINER_GH_TRIES=1 MAINTAINER_GH_BACKOFF=0 \
     bash "$root/lib/run.sh" sysknife review >"$lk/run2.out" 2>&1; rc=$?
-grep -q '^run-lease review' "$lk/helper.log" && [ "$rc" = 1 ] \
+grep -q '^run-lease review' "$lk/helper.log" && [ "$rc" = 1 ] && [ -f "$lk/run/maintainer-host/host-run.1.lock" ] \
     && ok "positive control: a run refused at the identity gate had already written its lease" \
     || bad "the early-exit case never got past the lock (rc=$rc): $(tail -3 "$lk/run2.out")"
 [ ! -e "$lk/state/leases/run.json" ] && ok "and an exit that early still removes it" || bad "a run refused at the identity gate left leases/run.json behind"
@@ -1790,8 +1792,8 @@ echo "== maintainer land: merge what the gate accepts, update one BEHIND pull re
 # Only this line runs tests/test_land.py: a python file under tests/ runs only when a case names it.
 # The count is asserted because a file that selects no test also exits 0.
 land_out="$(MX_TREE="$root" python3 -B "$suite_root/tests/test_land.py" 2>&1)"; land_rc=$?
-[ "$land_rc" = 0 ] && grep -q '^Ran 52 tests' <<<"$land_out" \
-    && ok "land merges the first ready pull request, updates one BEHIND one and carries the approval only across a pure merge of the base (52 cases)" \
+[ "$land_rc" = 0 ] && grep -q '^Ran 61 tests' <<<"$land_out" \
+    && ok "land merges the first ready pull request, updates one BEHIND one and carries the approval only across a pure merge of the base (61 cases, among them an approval carried over the author's own update and one request to update)" \
     || bad "maintainer land failed its cases (rc=$land_rc, tests/test_land.py): $(printf '%s' "$land_out" | tail -3 | tr '\n' ' ' | cut -c1-160)"
 
 echo "== maintainer attempts: a pull request held for a fault of the gate is verified again when the gate changes =="
@@ -1801,6 +1803,20 @@ att_out="$(MX_TREE="$root" python3 -B "$suite_root/tests/test_attempts.py" 2>&1)
 [ "$att_rc" = 0 ] && grep -q '^Ran 60 tests' <<<"$att_out" \
     && ok "attempts records how a verify ended, lists a repeat only for a gate fault under a changed gate, updates a BEHIND one with no blocking item, and comments once when the outcome changed (60 cases)" \
     || bad "maintainer attempts failed its cases (rc=$att_rc, tests/test_attempts.py): $(printf '%s' "$att_out" | tail -3 | tr '\n' ' ' | cut -c1-160)"
+
+echo "== maintainer close: an issue a merged commit fixed is closed only when nobody holds it =="
+# Only this line runs tests/test_close.py. The count is asserted because a file that selects no test also exits 0.
+close_out="$(MX_TREE="$root" python3 -B "$suite_root/tests/test_close.py" 2>&1)"; close_rc=$?
+[ "$close_rc" = 0 ] && grep -q '^Ran 19 tests' <<<"$close_out" \
+    && ok "close refuses without a merged commit, with a holder or an open closing pull request, and on any unreadable answer (19 cases)" \
+    || bad "maintainer close failed its cases (rc=$close_rc, tests/test_close.py): $(printf '%s' "$close_out" | tail -3 | tr '\n' ' ' | cut -c1-160)"
+
+echo "== maintainer repair-images: a verify image whose recipe changed is rebuilt only with SELF_REPAIR=on =="
+# Only this line runs tests/test_repair_images.py.
+rimg_out="$(MX_TREE="$root" python3 -B "$suite_root/tests/test_repair_images.py" 2>&1)"; rimg_rc=$?
+[ "$rimg_rc" = 0 ] && grep -q '^Ran 19 tests' <<<"$rimg_out" \
+    && ok "repair-images moves the live tag only after a build and a smoke run, once per recipe in six hours, and never with the flag off (19 cases)" \
+    || bad "maintainer repair-images failed its cases (rc=$rimg_rc, tests/test_repair_images.py): $(printf '%s' "$rimg_out" | tail -3 | tr '\n' ' ' | cut -c1-160)"
 
 echo "== snapshot() stops when gh cannot list PRs or issues =="
 # Only this line runs tests/test_snapshot_gh_failure.py: a python file under

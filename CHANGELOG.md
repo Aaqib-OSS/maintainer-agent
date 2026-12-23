@@ -10,8 +10,38 @@ middle digit.
 
 ## [Unreleased]
 
+### Added
+
+- **`maintainer repair-images`: a verify image whose recipe changed is rebuilt (#414).** `verify` never built and
+  `maintainer-doctor` only printed the command, so mojo-dllm spent six runs on "required tool is missing" with one
+  pull request held. With `SELF_REPAIR=on` the model-free `land` pass now builds a `localhost/` image whose
+  `maintainer.recipe` label differs from the installed recipe, or that is missing. It builds to a side tag under a
+  memory cap, runs the suite's tools and its `suite_smoke` with no network as the suite's user, and moves the live
+  name only after both pass, keeping the old image as `:prev`. One attempt per recipe per six hours, none below the
+  disk floor, one build at a time, and a `NO_SELF_REPAIR` file in the state directory stops every self-repair verb.
+  It reads recipes from the installed profile and never from `PROFILE_DIR`.
+- **`maintainer close <issue> --commit <sha> --body-file <file>` (#421).** An issues run could find that a merged
+  commit fixed an issue and had no way to close it, because `gh issue close` is denied. The verb refuses unless the
+  commit is on the default branch and named in the comment, the issue is open, nobody holds it (assignee, claim
+  label or an unreleased offer in the thread) and no open pull request closes it.
+
+### Changed
+
+- **`land` follows an author's own "Update branch".** The head moved past the approval, so the pull request waited
+  for a model run that had nothing new to read. The approval is now carried under the same rule as `land`'s own
+  updates, and a `BEHIND` fork without maintainer edits is asked once per head to press the button.
+
 ### Fixed
 
+- **The suite inherited a timer run's environment (#438).** With `TRIGGER_TIMER_REALTIME_USEC` set, each `run.sh`
+  a case started slept 930 s as a late catch-up, and exported settings failed other cases. `run-tests.sh` unsets
+  them, and suite 01 runs those lines with the variables set.
+- **The suite waited an hour per case while a timer run was live.** Two run-lease cases used the machine's own host
+  slot under `XDG_RUNTIME_DIR`, so they queued behind the live run for `LOCK_WAIT` and then failed. Both now keep
+  the slot in the case's own directory.
+- **The mojo and python verify images could not be used by their suites (#413 follow-up).** `podman build` writes a
+  file fetched by `ADD` as 0600 owned by root and the suite runs as the host user, so `uv.lock` read as
+  "Permission denied". The recipes now set 0644, and a test requires it of every `ADD` from a URL.
 - **Every reader of an issue thread reads all of it (#291).** GitHub answers an issue's comments with the first 30
   unless the caller pages, and six readers in `bin/maintainer` did not: `holders`, the ledger behind `offers` and
   `offer`, `stale`, the idle time `claims` falls back to, and the read-backs in `offer` and `release`. An offer posted
