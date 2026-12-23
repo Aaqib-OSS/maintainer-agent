@@ -29,9 +29,9 @@ case "$*" in
   *'pr list'*'--state merged'*) echo '[{"author":{"login":"carla"}},{"author":{"login":"carla"}},{"author":{"login":"veteran"}},{"author":{"login":"veteran"}},{"author":{"login":"owner"}},{"author":{"login":"app/dependabot"}}]';;
   *'pr list'*) echo '[{"number":88,"author":{"login":"carla"},"title":"fix","body":"Closes #40"}]';;
   *'issue list'*) echo '[{"number":40,"labels":[{"name":"claimed"}],"assignees":[{"login":"carla"}]},{"number":43,"labels":[],"assignees":[{"login":"selfclaim"}]},{"number":44,"labels":[],"assignees":[]}]';;
-  *issues/40/comments*) echo '[{"u":"carla","b":"I will take this one"}]';;
-  *issues/43/comments*) echo '[{"u":"selfclaim","b":"mine"}]';;
-  *issues/44/comments*) echo '[]';;
+  *issues/40/comments*) printf '%s\n' '{"u":"carla","b":"I will take this one"}';;
+  *issues/43/comments*) printf '%s\n' '{"u":"selfclaim","b":"mine"}';;
+  *issues/44/comments*) :;;
 esac
 GHEOF
 chmod +x "$stub_dir/gh"
@@ -83,7 +83,7 @@ case "$*" in
   *'pr list'*'--state merged'*) echo 'gh: rate limited' >&2; exit 1;;
   *'pr list'*) echo '[]';;
   *'issue list'*) echo '[{"number":50,"labels":[],"assignees":[]}]';;
-  *issues/50/comments*) echo '[]';;
+  *issues/50/comments*) :;;
 esac
 GHEOF
 chmod +x "$stub_dir/gh"
@@ -110,7 +110,7 @@ case "$*" in
   *'pr list'*'--state merged'*) echo '[{"author":{"login":"first"},"mergedAt":"2026-09-08T00:00:00Z"}]';;
   *'pr list'*) echo '[]';;
   *'issue list'*) echo '[{"number":60,"labels":[{"name":"claimed"}],"assignees":[{"login":"second"}]}]';;
-  *issues/60/comments*) echo '[{"u":"owner","b":"@first this one is yours"},{"u":"first","b":"looking"},{"u":"owner","b":"@second holding this for you"},{"u":"second","b":"taking it"}]';;
+  *issues/60/comments*) printf '%s\n' '{"u":"owner","b":"@first this one is yours"}' '{"u":"first","b":"looking"}' '{"u":"owner","b":"@second holding this for you"}' '{"u":"second","b":"taking it"}';;
 esac
 GHEOF
 chmod +x "$stub_dir/gh"
@@ -331,7 +331,7 @@ cat > "$stub_dir/gh" <<'GHEOF'
 case "$*" in
   *'pr list'*) exit 1;;
   *'issue list'*) echo '[{"number":40,"labels":[]}]';;
-  *issues/40/comments*) echo '[]';;
+  *issues/40/comments*) :;;
 esac
 GHEOF
 chmod +x "$stub_dir/gh"
@@ -356,9 +356,9 @@ cat > "$stub_dir/gh" <<'GHEOF'
 case "$*" in
   *'issue list'*) echo '[{"number":40,"labels":[]},{"number":41,"labels":[]}]';;
   # 40: ana holds it and answered; bruno turns up independently.
-  *issues/40/comments*) echo '[{"u":"owner","b":"@ana this one is yours"},{"u":"ana","b":"taking it"},{"u":"bruno","b":"I have this implemented now"}]';;
+  *issues/40/comments*) printf '%s\n' '{"u":"owner","b":"@ana this one is yours"}' '{"u":"ana","b":"taking it"}' '{"u":"bruno","b":"I have this implemented now"}';;
   # 41: ana holds it and answered; nobody else has posted.
-  *issues/41/comments*) echo '[{"u":"owner","b":"@ana yours"},{"u":"ana","b":"on it"}]';;
+  *issues/41/comments*) printf '%s\n' '{"u":"owner","b":"@ana yours"}' '{"u":"ana","b":"on it"}';;
 esac
 GHEOF
 chmod +x "$stub_dir/gh"
@@ -383,11 +383,11 @@ cat > "$stub_dir/gh" <<'GHEOF'
 case "$*" in
   *'issue list'*) echo '[{"number":42,"labels":[]}]';;
   *issues/42/comments*) cat <<'J'
-[{"u":"owner","b":"@early this one is yours"},
- {"u":"early","b":"on it"},
- {"u":"owner","b":"@early releasing this, no hard feelings <!-- maintainer: claim-released -->"},
- {"u":"owner","b":"@later reserved for you"},
- {"u":"later","b":"taking it"}]
+{"u":"owner","b":"@early this one is yours"}
+{"u":"early","b":"on it"}
+{"u":"owner","b":"@early releasing this, no hard feelings <!-- maintainer: claim-released -->"}
+{"u":"owner","b":"@later reserved for you"}
+{"u":"later","b":"taking it"}
 J
     ;;
 esac
@@ -438,8 +438,8 @@ case "$*" in
  {"number":229,"title":"u","assignees":[],"updatedAt":"${CLAIMS_NOW}","labels":[]}]
 J
     ;;
-  *issues/272/comments*) echo "[{\"u\":\"atanishka308\",\"at\":\"${CLAIMS_CLAIMANT_AT}\"}]";;
-  *issues/229/comments*) echo "[{\"u\":\"someone\",\"at\":\"${CLAIMS_OTHER_AT}\"}]";;
+  *issues/272/comments*) echo "{\"u\":\"atanishka308\",\"at\":\"${CLAIMS_CLAIMANT_AT}\"}";;
+  *issues/229/comments*) echo "{\"u\":\"someone\",\"at\":\"${CLAIMS_OTHER_AT}\"}";;
 esac
 GHEOF
 chmod +x "$stub_dir/gh"
@@ -485,8 +485,8 @@ J
  {"number":391,"title":"u","assignees":[],"updatedAt":"2026-09-07T19:00:00Z","labels":[]}]
 J
     ;;
-  *issues/390/comments*) echo '[{"u":"maint","b":"@georgefifth this one is yours","at":"2026-09-01T10:00:00Z"}]';;
-  *issues/391/comments*) echo '[{"u":"maint","b":"@driveby this one is yours","at":"2026-09-01T10:00:00Z"}]';;
+  *issues/390/comments*) printf '%s\n' '{"u":"maint","b":"@georgefifth this one is yours","at":"2026-09-01T10:00:00Z"}';;
+  *issues/391/comments*) printf '%s\n' '{"u":"maint","b":"@driveby this one is yours","at":"2026-09-01T10:00:00Z"}';;
 esac
 GHEOF
 chmod +x "$stub_dir/gh"
@@ -521,7 +521,7 @@ case "$*" in
 [{"number":390,"title":"t","assignees":[],"updatedAt":"2026-09-07T19:00:00Z","labels":[]}]
 J
     ;;
-  *issues/390/comments*) echo '[{"u":"maint","b":"@georgefifth this one is yours","at":"2026-09-01T10:00:00Z"}]';;
+  *issues/390/comments*) printf '%s\n' '{"u":"maint","b":"@georgefifth this one is yours","at":"2026-09-01T10:00:00Z"}';;
 esac
 GHEOF
 chmod +x "$stub_dir/gh"
@@ -568,7 +568,7 @@ case "\$*" in
   *'pr view'*author*) echo newcomer;;
   # The gate asks \`maintainer holders\` before it looks at the label. These
   # cases measure the LABEL path, so the thread says nobody was pointed here.
-  *issues/355/comments*) echo '[]';;
+  *issues/355/comments*) :;;
   # gh --jq prints NOTHING for a JSON null, and an index when the label is
   # present. Echoing the literal "null" is a shape gh never produces.
   *'issue view'*labels*) [ "$1" = null ] || echo $1;;
@@ -649,9 +649,9 @@ case "$*" in
 J
     ;;
   # 50: offered, silence. 51: offered, and they answered.
-  *issues/50/comments*) echo '[{"u":"owner","b":"@quiet this one is yours","at":"2026-09-01T00:00:00Z"}]';;
-  *issues/51/comments*) echo '[{"u":"owner","b":"@keen this one is yours","at":"2026-09-01T00:00:00Z"},{"u":"keen","b":"taking it","at":"2026-09-02T00:00:00Z"}]';;
-  *comments*) echo '[]';;
+  *issues/50/comments*) printf '%s\n' '{"u":"owner","b":"@quiet this one is yours","at":"2026-09-01T00:00:00Z"}';;
+  *issues/51/comments*) printf '%s\n' '{"u":"owner","b":"@keen this one is yours","at":"2026-09-01T00:00:00Z"}' '{"u":"keen","b":"taking it","at":"2026-09-02T00:00:00Z"}';;
+  *comments*) :;;
 esac
 GHEOF
 chmod +x "$stub_dir/gh"
@@ -701,7 +701,7 @@ case "\$*" in
   */reviews*) echo '{"user":{"login":"testuser"},"state":"APPROVED","commit_id":"$clsha"}';;
   *closingIssuesReferences*) echo 355;;
   *'pr view'*author*) echo ${2:-newcomer};;
-  *issues/355/comments*) echo '$1';;
+  *issues/355/comments*) printf '%s' '$1' | python3 -c 'import json,sys;[print(json.dumps(r)) for r in json.load(sys.stdin)]';;
   *'issue view'*labels*) echo null;;
   *'issue view'*comments*) echo 0;;
   *headRefOid*) echo $clsha;;
@@ -824,7 +824,7 @@ case "\$*" in
   */reviews*) echo '{"user":{"login":"testuser"},"state":"APPROVED","commit_id":"$clsha"}';;
   *closingIssuesReferences*) echo 355;;
   *'pr view'*author*) echo newcomer;;
-  *issues/355/comments*) echo '[]';;
+  *issues/355/comments*) :;;
   *'issue view'*labels*) echo 0;;
   *'issue view'*assignees*) echo $1;;
   *'issue view'*comments*) echo 0;;
@@ -904,7 +904,7 @@ case "\$*" in
   */reviews*) echo '{"user":{"login":"testuser"},"state":"APPROVED","commit_id":"$clsha"}';;
   *closingIssuesReferences*) echo 355;;
   *'pr view'*author*) echo newcomer;;
-  *issues/355/comments*) echo '[]';;
+  *issues/355/comments*) :;;
   *'issue view'*labels*) echo 0;;
   *'issue view'*assignees*) echo "";;
   *'issue view'*comments*) printf '%s\n' claimant;;
@@ -1112,3 +1112,629 @@ done
 [ "$iss_ran" = 33 ] \
     && ok "the issue-loop table ran all 33 of its cases (3 profiles x 11)" \
     || bad "the issue-loop table ran $iss_ran cases, not 33"
+
+echo "== unclaim lifts a stale claim label and refuses every claim that is live =="
+# #417 and #120. `release` left the claim label on an offer nobody was assigned, and no verb took a label off
+# an issue whose claim had gone stale: sysknife #847, #863, #824 and #682 carried `claimed` with no assignee
+# and sat outside the offer pool for five reports in a row. `gh issue edit` stays denied to the model, so the
+# lift is a verb, and the verb refuses unless the claim is stale: no assignee, no open pull request that
+# closes the issue, and nobody the maintainer pointed at it and did not release. It writes only when the
+# deployed profile.env says SELF_REPAIR=on and POST is on; otherwise it prints what it would change.
+#
+# Every refusal case asserts the refusal's own words as well as the exit status and the absence of a write.
+# Written first, against a tree with no `unclaim`, "exits non-zero and wrote nothing" is true of the unknown
+# verb too, and the cases would have passed before the verb existed.
+ucd="$stub_dir/unclaim"; mkdir -p "$ucd"
+cat > "$ucd/rm-labels.py" <<'PYEOF'
+import sys
+path, args = sys.argv[1], sys.argv[2:]
+drop = {args[i + 1] for i, a in enumerate(args) if a == "--remove-label"}
+keep = [l for l in open(path).read().splitlines() if l not in drop]
+open(path, "w").write("".join(l + "\n" for l in keep))
+PYEOF
+cat > "$ucd/post-comment.py" <<'PYEOF'
+import json, sys
+path, field = sys.argv[1], sys.argv[2]
+rows = json.load(open(path))
+rows.append({"u": "owner", "b": field.split("=", 1)[1], "at": "2026-12-14T00:00:00Z"})
+json.dump(rows, open(path, "w"))
+PYEOF
+cat > "$ucd/issue-json.py" <<'PYEOF'
+import json, sys
+d, which = sys.argv[1], sys.argv[2]
+flag = lambda name: __import__("os").path.exists(f"{d}/{name}")
+labels = [l for l in open(f"{d}/labels").read().splitlines()]
+if which == "claim":
+    print(json.dumps({"pr": flag("is-pr"), "state": "open", "labels": labels,
+                      "assignees": json.load(open(f"{d}/assignees.json"))}))
+elif which == "labels":
+    print(json.dumps(labels))
+elif which == "author":
+    print(json.dumps({"pr": flag("is-pr"), "author": open(f"{d}/author").read().strip(),
+                      "body": open(f"{d}/body.txt", newline="").read()}))
+elif which == "body":
+    print(json.dumps({"body": open(f"{d}/body.txt", newline="").read()}))
+elif which == "bodies":
+    for c in json.load(open(f"{d}/comments.json")):
+        print(json.dumps({"b": c["b"]}))
+elif which == "comments":
+    for c in json.load(open(f"{d}/comments.json")):
+        print(json.dumps(c))
+PYEOF
+cat > "$stub_dir/gh" <<'GHEOF'
+#!/usr/bin/env bash
+d="$UC_DIR"
+printf '%s\n' "$*" >> "$d/calls"
+case "$*" in
+  *'pr list'*) [ -f "$d/prs-unreadable" ] && { echo 'gh: rate limited' >&2; exit 1; }; cat "$d/prs.json";;
+  *'-X POST'*issues/60/comments*) python3 "$d/post-comment.py" "$d/comments.json" "${@: -1}"; echo '{}';;
+  *issues/60/comments*'{b:.body}'*) python3 "$d/issue-json.py" "$d" bodies;;
+  *issues/60/comments*) [ -f "$d/comments-unreadable" ] && exit 1; python3 "$d/issue-json.py" "$d" comments;;
+  *'issue edit 60 '*'--body-file -'*)
+      [ -f "$d/edit-fails" ] && { echo 'edit refused' >&2; exit 1; }
+      cat > "$d/body.written"
+      [ -f "$d/edit-noop" ] || cp "$d/body.written" "$d/body.txt";;
+  *'issue edit 60 '*)
+      [ -f "$d/edit-fails" ] && { echo 'edit refused' >&2; exit 1; }
+      [ -f "$d/edit-noop" ] || python3 "$d/rm-labels.py" "$d/labels" "$@";;
+  *issues/60*'author:.user.login'*) [ -f "$d/issue-unreadable" ] && exit 1; python3 "$d/issue-json.py" "$d" author;;
+  *issues/60*'labels:[.labels[].name]'*) [ -f "$d/issue-unreadable" ] && exit 1; python3 "$d/issue-json.py" "$d" claim;;
+  *issues/60*'{body:'*) [ -f "$d/readback-unreadable" ] && exit 1; python3 "$d/issue-json.py" "$d" body;;
+  *'issues/60 --jq [.labels[].name]') python3 "$d/issue-json.py" "$d" labels;;
+  *'issues/60 --jq [.assignees[].login]') cat "$d/assignees.json";;
+esac
+GHEOF
+chmod +x "$stub_dir/gh"
+# One issue, #60, in a scratch directory. Labels are one word each; `_` stands for a space.
+uc_fixture() {  # $1 labels, $2 assignees (json), $3 open pull requests (json), $4 comments (json)
+    rm -f "$ucd"/{edit-fails,edit-noop,issue-unreadable,prs-unreadable,comments-unreadable,readback-unreadable,is-pr,body.written}
+    : > "$ucd/calls"; : > "$ucd/labels"
+    for l in $1; do [ "$l" = - ] || printf '%s\n' "${l//_/ }" >> "$ucd/labels"; done
+    printf '%s\n' "${2:-[]}" > "$ucd/assignees.json"; printf '%s\n' "${3:-[]}" > "$ucd/prs.json"
+    printf '%s\n' "${4:-[]}" > "$ucd/comments.json"
+}
+uc_run() {  # $1 = SELF_REPAIR in the deployed profile.env (on|off|absent), $2 = POST, then the verb and its arguments
+    local flag="$1" post="$2"; shift 2
+    rm -rf "${ucd:?}/home"; mkdir -p "$ucd/home/.local/share/maintainer/profiles/uc"
+    { echo 'CLAIM_LABEL="claimed"'; [ "$flag" = absent ] || echo "SELF_REPAIR=\"$flag\""; } \
+        > "$ucd/home/.local/share/maintainer/profiles/uc/profile.env"
+    HOME="$ucd/home" PATH="$stub_dir:$PATH" UC_DIR="$ucd" MAINTAINER_STATE="$ucd" MAINTAINER_SLUG=o/r \
+        MAINTAINER_REPO=/tmp MAINTAINER_ACCOUNT=owner MAINTAINER_PROFILE=uc MAINTAINER_POST="$post" \
+        python3 "$root/bin/maintainer" "$@" 2>&1
+}
+uc_edits() { local n; n="$(grep -c 'issue edit' "$ucd/calls" 2>/dev/null)" || true; echo "${n:-0}"; }
+uc_labels() { paste -sd, "$ucd/labels"; }
+uc_refused() {  # $1 = what the case proves, $2 = the words the refusal must contain, $3 = labels that must still be there
+    [ "$rc" != 0 ] && grep -qF -- "$2" <<<"$out" && [ "$(uc_edits)" = 0 ] && [ "$(uc_labels)" = "$3" ] \
+        && ok "$1" \
+        || bad "$1 (rc=$rc, edits=$(uc_edits), labels=$(uc_labels)): $(tr '\n' ' ' <<<"$out" | cut -c1-150)"
+}
+
+uc_fixture "claimed bug" '["eve"]'
+out="$(uc_run on on unclaim 60)"; rc=$?
+uc_refused "an assigned issue is refused, and its label stays" "#60 is assigned to eve" "claimed,bug"
+
+uc_fixture "claimed bug" '[]' '[{"number":88,"author":{"login":"carla"},"title":"fix","body":"Closes #60"}]'
+out="$(uc_run on on unclaim 60)"; rc=$?
+uc_refused "an issue an open pull request closes is refused, and the report names the pull request" "PR #88" "claimed,bug"
+
+uc_fixture "claimed bug" '[]' '[{"number":89,"author":{"login":"carla"},"title":"x","body":"see #60 for context"}]'
+out="$(uc_run on on unclaim 60)"; rc=$?
+[ "$rc" = 0 ] && [ "$(uc_labels)" = "bug" ] \
+    && ok "a pull request that only mentions the issue closes nothing, so the label comes off" \
+    || bad "a bare mention blocked the lift (rc=$rc, labels=$(uc_labels)): $(tr '\n' ' ' <<<"$out" | cut -c1-120)"
+
+uc_fixture "bug good_first_issue"
+out="$(uc_run on on unclaim 60)"; rc=$?
+uc_refused "an issue with only foreign labels is refused as carrying no claim" "carries no claim label" "bug,good first issue"
+
+uc_fixture "claimed bug good_first_issue"
+out="$(uc_run on on unclaim 60)"; rc=$?
+[ "$rc" = 0 ] && [ "$(uc_edits)" = 1 ] && [ "$(uc_labels)" = "bug,good first issue" ] \
+    && grep -q -- '--remove-label claimed' "$ucd/calls" && ! grep -q -- '--remove-label bug' "$ucd/calls" \
+    && grep -q '#60 unclaimed: removed claimed' <<<"$out" \
+    && ok "a stale claim loses exactly the claim label, in one edit, and every other label stays" \
+    || bad "unclaim did not remove exactly 'claimed' (rc=$rc, edits=$(uc_edits), labels=$(uc_labels)): $(tr '\n' ' ' <<<"$out" | cut -c1-140)"
+
+uc_fixture "for:jabrailkhalil claimed forward-compat bug"
+out="$(uc_run on on unclaim 60)"; rc=$?
+[ "$rc" = 0 ] && [ "$(uc_labels)" = "forward-compat,bug" ] \
+    && ok "a for:<login> label goes with the claim label, and a label that only starts like one stays" \
+    || bad "the per-contributor label was not lifted, or a lookalike went with it (labels=$(uc_labels)): $(tr '\n' ' ' <<<"$out" | cut -c1-120)"
+
+uc_fixture "for:dannyward630 bug"
+out="$(uc_run on on unclaim 60)"; rc=$?
+[ "$rc" = 0 ] && [ "$(uc_labels)" = "bug" ] \
+    && ok "a for:<login> label alone is a stale claim too" \
+    || bad "a leftover for:<login> label was not lifted (rc=$rc, labels=$(uc_labels)): $(tr '\n' ' ' <<<"$out" | cut -c1-120)"
+
+uc_fixture "claimed" '[]' '[]' '[{"u":"owner","b":"@dana this one is yours","at":"2026-12-01T00:00:00Z"}]'
+out="$(uc_run on on unclaim 60)"; rc=$?
+uc_refused "an issue the maintainer offered to somebody who was never released is refused, naming them" "@dana" "claimed"
+
+uc_fixture "claimed" '[]' '[]' '[{"u":"owner","b":"@dana yours","at":"2026-12-01T00:00:00Z"},{"u":"owner","b":"@dana freeing this <!-- maintainer: claim-released -->","at":"2026-12-05T00:00:00Z"}]'
+out="$(uc_run on on unclaim 60)"; rc=$?
+[ "$rc" = 0 ] && [ "$(uc_labels)" = "" ] \
+    && ok "a holder who was released no longer blocks the lift" \
+    || bad "a released holder still blocks unclaim (rc=$rc, labels=$(uc_labels)): $(tr '\n' ' ' <<<"$out" | cut -c1-120)"
+
+uc_fixture "claimed"
+touch "$ucd/is-pr"
+out="$(uc_run on on unclaim 60)"; rc=$?
+uc_refused "a pull request number is refused: this verb lifts labels from issues" "is a pull request" "claimed"
+
+uc_fixture "claimed"
+touch "$ucd/issue-unreadable"
+out="$(uc_run on on unclaim 60)"; rc=$?
+uc_refused "an issue that cannot be read is refused, never read as having no assignee" "could not read #60" "claimed"
+uc_fixture "claimed"
+touch "$ucd/prs-unreadable"
+out="$(uc_run on on unclaim 60)"; rc=$?
+uc_refused "an unreadable pull request listing refuses, because nobody can say none closes it" "open pull requests" "claimed"
+uc_fixture "claimed"
+touch "$ucd/comments-unreadable"
+out="$(uc_run on on unclaim 60)"; rc=$?
+uc_refused "an unreadable thread refuses, because nobody can say who holds it" "comments on #60" "claimed"
+uc_fixture "claimed"
+out="$(uc_run on on unclaim sixty)"; rc=$?
+uc_refused "an argument that is not an issue number is refused" "needs an issue number" "claimed"
+
+uc_fixture "claimed bug"
+touch "$ucd/edit-noop"
+out="$(uc_run on on unclaim 60)"; rc=$?
+[ "$rc" != 0 ] && grep -q "'claimed' is still on #60" <<<"$out" \
+    && ok "an edit GitHub did not apply is reported from the read-back, and exits non-zero" \
+    || bad "unclaim said it worked while the label was still there (rc=$rc): $(tr '\n' ' ' <<<"$out" | cut -c1-140)"
+
+echo "== unclaim writes only when SELF_REPAIR is on in the profile and POST is on =="
+# umbrella #412: the default is off, and an off run changes nothing. The flag is read from the deployed
+# profile.env and nowhere else. A run's own command line can set an environment variable, so a flag taken from
+# the environment would let the agent turn the repair on for itself.
+uc_fixture "claimed bug"
+out="$(uc_run off on unclaim 60)"; rc=$?
+[ "$rc" = 0 ] && [ "$(uc_edits)" = 0 ] && [ "$(uc_labels)" = "claimed,bug" ] \
+    && grep -q 'would unclaim (SELF_REPAIR=off): #60, remove label claimed' <<<"$out" \
+    && ok "SELF_REPAIR=off prints what it would remove and edits nothing" \
+    || bad "unclaim wrote with SELF_REPAIR=off, or said nothing (rc=$rc, edits=$(uc_edits)): $(tr '\n' ' ' <<<"$out" | cut -c1-140)"
+uc_fixture "claimed bug"
+out="$(uc_run absent on unclaim 60)"; rc=$?
+[ "$rc" = 0 ] && [ "$(uc_edits)" = 0 ] && grep -q 'SELF_REPAIR=off' <<<"$out" \
+    && ok "a profile that does not set SELF_REPAIR is off" \
+    || bad "an unset SELF_REPAIR was read as on (rc=$rc, edits=$(uc_edits)): $(tr '\n' ' ' <<<"$out" | cut -c1-140)"
+uc_fixture "claimed bug"
+out="$(SELF_REPAIR=on MAINTAINER_SELF_REPAIR=on uc_run off on unclaim 60)"; rc=$?
+[ "$rc" = 0 ] && [ "$(uc_edits)" = 0 ] && grep -q 'SELF_REPAIR=off' <<<"$out" \
+    && ok "an environment variable cannot turn SELF_REPAIR on over the profile" \
+    || bad "SELF_REPAIR=on in the environment switched the repair on (rc=$rc, edits=$(uc_edits))"
+uc_fixture "claimed bug"
+out="$(uc_run on off unclaim 60)"; rc=$?
+[ "$rc" = 0 ] && [ "$(uc_edits)" = 0 ] && grep -q 'would unclaim (POST=off): #60' <<<"$out" \
+    && ok "POST=off rehearses it too, even with SELF_REPAIR on" \
+    || bad "unclaim wrote with POST=off (rc=$rc, edits=$(uc_edits)): $(tr '\n' ' ' <<<"$out" | cut -c1-140)"
+uc_fixture "claimed" '["eve"]'
+out="$(uc_run off on unclaim 60)"; rc=$?
+uc_refused "with SELF_REPAIR off the refusals still hold: an assigned issue is not reported as one it would change" "#60 is assigned to eve" "claimed"
+
+echo "== release lifts the claim label from an offer nobody was assigned =="
+# #120: `release` read the assignee list, found the person was not on it, printed "released" and returned, so
+# the label stayed and the issue was neither free nor held. It now asks `unclaim` once the marker is read back.
+rel_offer='[{"u":"owner","b":"@dana this one is yours","at":"2026-12-01T00:00:00Z"}]'
+uc_fixture "claimed bug" '[]' '[]' "$rel_offer"
+out="$(uc_run on on release 60 dana "freeing this.")"; rc=$?
+[ "$rc" = 0 ] && [ "$(uc_labels)" = "bug" ] && [ "$(uc_edits)" = 1 ] \
+    && grep -q -- '--remove-label claimed' "$ucd/calls" && ! grep -q -- '--remove-assignee' "$ucd/calls" \
+    && grep -q '#60 released from dana' <<<"$out" && grep -q 'claimed' <<<"$out" \
+    && ok "a labelled, unassigned offer is released and its label lifted, in one edit that unassigns nobody" \
+    || bad "release left the claim label on an unassigned offer (rc=$rc, edits=$(uc_edits), labels=$(uc_labels)): $(tr '\n' ' ' <<<"$out" | cut -c1-160)"
+uc_fixture "claimed bug" '[]' '[]' "$rel_offer"
+out="$(uc_run off on release 60 dana "freeing this.")"; rc=$?
+[ "$rc" = 0 ] && [ "$(uc_edits)" = 0 ] && [ "$(uc_labels)" = "claimed,bug" ] \
+    && grep -q '#60 released from dana' <<<"$out" && grep -q 'would unclaim (SELF_REPAIR=off): #60' <<<"$out" \
+    && ok "with SELF_REPAIR off the release still posts, and the label lift is printed and not done" \
+    || bad "release wrote the label with SELF_REPAIR off, or lost the release (rc=$rc, edits=$(uc_edits)): $(tr '\n' ' ' <<<"$out" | cut -c1-160)"
+uc_fixture "claimed bug" '[]' '[]' '[{"u":"owner","b":"@dana this one is yours","at":"2026-12-01T00:00:00Z"},{"u":"owner","b":"@erin this one is yours","at":"2026-12-02T00:00:00Z"}]'
+out="$(uc_run on on release 60 dana "freeing this.")"; rc=$?
+[ "$rc" = 0 ] && [ "$(uc_edits)" = 0 ] && [ "$(uc_labels)" = "claimed,bug" ] && grep -q '@erin' <<<"$out" \
+    && ok "a release leaves the label when somebody else still holds the issue, and says who" \
+    || bad "release lifted the label from an issue another holder still has (rc=$rc, edits=$(uc_edits)): $(tr '\n' ' ' <<<"$out" | cut -c1-160)"
+uc_fixture "claimed bug" '[]' '[{"number":88,"author":{"login":"dana"},"title":"fix","body":"Closes #60"}]' "$rel_offer"
+out="$(uc_run on on release 60 dana "freeing this.")"; rc=$?
+[ "$rc" = 0 ] && [ "$(uc_edits)" = 0 ] && [ "$(uc_labels)" = "claimed,bug" ] && grep -q 'PR #88' <<<"$out" \
+    && ok "a release leaves the label while an open pull request closes the issue" \
+    || bad "release lifted the label from an issue with a closing pull request (rc=$rc, edits=$(uc_edits)): $(tr '\n' ' ' <<<"$out" | cut -c1-160)"
+uc_fixture "claimed bug" '[]' '[]' "$rel_offer"
+touch "$ucd/issue-unreadable"
+out="$(uc_run on on release 60 dana "freeing this.")"; rc=$?
+[ "$rc" != 0 ] && [ "$(uc_edits)" = 0 ] && grep -q 'maintainer unclaim 60' <<<"$out" \
+    && ok "a release that cannot read the labels afterwards exits non-zero and names the follow-up command" \
+    || bad "release reported a lifted label it could not read (rc=$rc, edits=$(uc_edits)): $(tr '\n' ' ' <<<"$out" | cut -c1-160)"
+
+echo "== edit-body replaces one exact line of an issue this account wrote, and keeps the old body =="
+# #417: on 2026-12-11 the account promised "I'll change the body" on #676, #847, #908 and #909, and all four
+# still hold anchors such as `dispatcher.rs:2741` where HEAD has `2780:async fn handle_execute(`. No verb
+# edited a body and `gh issue edit` is walled on purpose. The verb is narrower than the command it replaces:
+# an issue the runner's own account wrote, one whole line that occurs exactly once, the previous body saved
+# before anything is written, and the new body read back.
+eb_body=$'Where: `dispatcher.rs:2741` in handle_execute\nWhy: the anchor moved\n\nRepro:\n1. run it\n2. see it'
+eb_fixture() {  # $1 = author login, $2 = the body, as the tracker holds it
+    uc_fixture "claimed"
+    printf '%s' "$2" > "$ucd/body.txt"; printf '%s\n' "$1" > "$ucd/author"
+    rm -rf "$ucd/state"
+}
+eb_saved() { local n; n="$(find "$ucd/state/issue-bodies" -type f 2>/dev/null | wc -l)"; echo "$n"; }
+eb_refused() {  # $1 = what the case proves, $2 = the words the refusal must contain
+    [ "$rc" != 0 ] && grep -qF -- "$2" <<<"$out" && [ "$(uc_edits)" = 0 ] && [ "$(eb_saved)" = 0 ] \
+        && cmp -s "$ucd/body.txt" <(printf '%s' "$eb_want") \
+        && ok "$1" \
+        || bad "$1 (rc=$rc, edits=$(uc_edits), saved=$(eb_saved)): $(tr '\n' ' ' <<<"$out" | cut -c1-150)"
+}
+eb_want="$eb_body"
+eb_fixture someone-else "$eb_body"
+out="$(uc_run on on edit-body 60 'Where: `dispatcher.rs:2741` in handle_execute' 'Where: `dispatcher.rs:2780` in handle_execute')"; rc=$?
+eb_refused "an issue another account wrote is refused, naming the author, and nothing is written" "written by @someone-else"
+
+eb_fixture owner $'a line\nrepeated\nmiddle\nrepeated\nend'
+eb_want=$'a line\nrepeated\nmiddle\nrepeated\nend'
+out="$(uc_run on on edit-body 60 repeated changed)"; rc=$?
+eb_refused "a line that appears twice is refused, with both line numbers, and nothing is written" "lines 2 and 4"
+
+eb_fixture owner "$eb_body"; eb_want="$eb_body"
+out="$(uc_run on on edit-body 60 'Where: nowhere' 'Where: somewhere')"; rc=$?
+eb_refused "a line that is absent is refused" "no line of #60 equals"
+out="$(uc_run on on edit-body 60 'Why: the anchor' 'Why: another')"; rc=$?
+eb_refused "a piece of a line is not a line: only a whole line matches" "no line of #60 equals"
+out="$(uc_run on on edit-body 60 $'Why: the anchor moved\nRepro:' 'x')"; rc=$?
+eb_refused "an old text that spans two lines is refused" "one line"
+out="$(uc_run on on edit-body 60 'Repro:' $'two\nlines')"; rc=$?
+eb_refused "a new text that spans two lines is refused" "one line"
+out="$(uc_run on on edit-body 60 '' 'x')"; rc=$?
+eb_refused "an empty old line is refused, because it would match every blank line" "cannot be empty"
+out="$(uc_run on on edit-body 60 'Repro:' '')"; rc=$?
+eb_refused "an empty new line is refused: the verb replaces a line, it does not delete one" "cannot be empty"
+out="$(uc_run on on edit-body 60 'Repro:' 'Repro:')"; rc=$?
+eb_refused "replacing a line with itself is refused" "same line"
+out="$(uc_run on on edit-body sixty 'Repro:' 'Steps:')"; rc=$?
+eb_refused "an argument that is not an issue number is refused" "needs an issue number"
+touch "$ucd/is-pr"
+out="$(uc_run on on edit-body 60 'Repro:' 'Steps:')"; rc=$?
+eb_refused "a pull request is refused even when this account wrote it: gh pr edit is denied on purpose" "is a pull request"
+rm -f "$ucd/is-pr"; touch "$ucd/issue-unreadable"
+out="$(uc_run on on edit-body 60 'Repro:' 'Steps:')"; rc=$?
+eb_refused "an issue that cannot be read is refused, not treated as this account's" "could not read #60"
+rm -f "$ucd/issue-unreadable"
+# uc_run sets the account itself, so the case that needs none calls the program directly.
+eb_fixture "" "$eb_body"
+out="$(HOME="$ucd/home" PATH="$stub_dir:$PATH" UC_DIR="$ucd" MAINTAINER_STATE="$ucd" MAINTAINER_SLUG=o/r \
+       MAINTAINER_REPO=/tmp MAINTAINER_ACCOUNT='' MAINTAINER_PROFILE=uc MAINTAINER_POST=on \
+       python3 "$root/bin/maintainer" edit-body 60 'Repro:' 'Steps:' 2>&1)"; rc=$?
+eb_refused "with no account configured nothing is this account's: an empty author does not match an empty account" "names no account"
+
+eb_fixture owner "$eb_body"
+out="$(uc_run on on edit-body 60 'Where: `dispatcher.rs:2741` in handle_execute' 'Where: `dispatcher.rs:2780` in handle_execute')"; rc=$?
+want_after=$'Where: `dispatcher.rs:2780` in handle_execute\nWhy: the anchor moved\n\nRepro:\n1. run it\n2. see it'
+saved="$(find "$ucd/state/issue-bodies" -type f 2>/dev/null | head -1)"
+[ "$rc" = 0 ] && [ "$(uc_edits)" = 1 ] && cmp -s "$ucd/body.txt" <(printf '%s' "$want_after") \
+    && ok "the one matching line is replaced and every other byte of the body is untouched" \
+    || bad "the body was not rewritten as one line (rc=$rc, edits=$(uc_edits)): $(tr '\n' ' ' <<<"$out" | cut -c1-160)"
+[ -n "$saved" ] && cmp -s "$saved" <(printf '%s' "$eb_body") && [ "$(eb_saved)" = 1 ] \
+    && ok "the previous body is saved byte for byte in the state directory" \
+    || bad "the previous body was not saved, or saved wrong (saved='$saved')"
+grep -qF -- '-Where: `dispatcher.rs:2741` in handle_execute' <<<"$out" \
+    && grep -qF -- '+Where: `dispatcher.rs:2780` in handle_execute' <<<"$out" \
+    && ok "the output is the diff: the old line with a minus and the new line with a plus" \
+    || bad "no diff in the output: $(tr '\n' ' ' <<<"$out" | cut -c1-200)"
+[ -n "$saved" ] && grep -qF -- "$saved" <<<"$out" && grep -q -- 'gh issue edit 60 --repo o/r --body-file' <<<"$out" \
+    && ok "and it names the saved file and the command that puts it back" \
+    || bad "the output does not say where the old body is or how to restore it: $(tr '\n' ' ' <<<"$out" | cut -c1-200)"
+
+eb_fixture OWNER $'one\r\ntwo\r\nthree\r\n'
+out="$(uc_run on on edit-body 60 two 'two, changed')"; rc=$?
+[ "$rc" = 0 ] && cmp -s "$ucd/body.txt" <(printf '%s' $'one\r\ntwo, changed\r\nthree\r\n') \
+    && ok "a body written on the web (CRLF) keeps its line endings, and the author compares without regard to case" \
+    || bad "CRLF line endings were lost or the match failed (rc=$rc): $(tr '\n' ' ' <<<"$out" | cut -c1-140)"
+
+eb_fixture owner "$eb_body"; eb_want="$eb_body"
+out="$(uc_run off on edit-body 60 'Repro:' 'Steps:')"; rc=$?
+[ "$rc" = 0 ] && [ "$(uc_edits)" = 0 ] && [ "$(eb_saved)" = 0 ] && cmp -s "$ucd/body.txt" <(printf '%s' "$eb_body") \
+    && grep -q 'would edit body (SELF_REPAIR=off): #60, line 4' <<<"$out" && grep -qF -- '+Steps:' <<<"$out" \
+    && ok "SELF_REPAIR=off prints the diff and what it would do, and writes and saves nothing" \
+    || bad "edit-body wrote or saved with SELF_REPAIR=off (rc=$rc, edits=$(uc_edits), saved=$(eb_saved)): $(tr '\n' ' ' <<<"$out" | cut -c1-160)"
+out="$(uc_run on off edit-body 60 'Repro:' 'Steps:')"; rc=$?
+[ "$rc" = 0 ] && [ "$(uc_edits)" = 0 ] && [ "$(eb_saved)" = 0 ] && grep -q 'would edit body (POST=off)' <<<"$out" \
+    && ok "POST=off rehearses it too" \
+    || bad "edit-body wrote with POST=off (rc=$rc, edits=$(uc_edits)): $(tr '\n' ' ' <<<"$out" | cut -c1-160)"
+
+eb_fixture owner "$eb_body"
+touch "$ucd/edit-fails"
+out="$(uc_run on on edit-body 60 'Repro:' 'Steps:')"; rc=$?
+[ "$rc" != 0 ] && cmp -s "$ucd/body.txt" <(printf '%s' "$eb_body") && grep -q 'edit refused' <<<"$out" && grep -q 'issue-bodies' <<<"$out" \
+    && ok "a write gh refuses is reported with its reason and the saved copy" \
+    || bad "a refused write was reported as done (rc=$rc): $(tr '\n' ' ' <<<"$out" | cut -c1-160)"
+eb_fixture owner "$eb_body"
+touch "$ucd/edit-noop"
+out="$(uc_run on on edit-body 60 'Repro:' 'Steps:')"; rc=$?
+[ "$rc" != 0 ] && grep -q 'could not confirm' <<<"$out" \
+    && ok "a write that did not change the body is caught by the read-back and exits non-zero" \
+    || bad "edit-body reported success over an unchanged body (rc=$rc): $(tr '\n' ' ' <<<"$out" | cut -c1-160)"
+eb_fixture owner "$eb_body"
+touch "$ucd/readback-unreadable"
+out="$(uc_run on on edit-body 60 'Repro:' 'Steps:')"; rc=$?
+[ "$rc" != 0 ] && grep -q 'could not confirm' <<<"$out" && grep -q 'issue-bodies' <<<"$out" \
+    && ok "a read-back that fails is not a confirmation" \
+    || bad "edit-body reported success without reading the body back (rc=$rc): $(tr '\n' ' ' <<<"$out" | cut -c1-160)"
+eb_fixture owner "$eb_body"
+mkdir -p "$ucd/state"; : > "$ucd/state/issue-bodies"
+out="$(uc_run on on edit-body 60 'Repro:' 'Steps:')"; rc=$?
+[ "$rc" != 0 ] && [ "$(uc_edits)" = 0 ] && grep -q 'could not save the previous body' <<<"$out" \
+    && ok "when the old body cannot be saved nothing is written" \
+    || bad "edit-body wrote a body it could not back up (rc=$rc, edits=$(uc_edits)): $(tr '\n' ' ' <<<"$out" | cut -c1-160)"
+
+echo "== a reply that carries the assignment marker is an assignment, not an offer =="
+# #417: on sysknife #928 the account answered the issue's author "It's yours, and I've assigned it to you",
+# and `offers` printed "jseiden12: #928 offered and never answered" while GitHub listed jseiden12 as the
+# assignee. An offer and an assignment are the same sentence to the same person, which is the shape the release
+# marker was added for. The assignment marker is its twin: a comment of the maintainer's that names one person
+# and ends in `<!-- maintainer: claim-assigned -->` says the issue is theirs now. `offers` counts that person as
+# working, and `settle` assigns them. A reply with no marker stays an offer, and a person GitHub lists as the
+# assignee is working whether or not they ever posted: the same ledger already counts an assignee nobody
+# mentioned that way.
+asn_gh() {  # $1 = open issues (json), $2.. = lines of the case body that answer issues/N/comments
+    local issues="$1"; shift
+    {
+        printf '#!/usr/bin/env bash\ncase "$*" in\n'
+        printf "  *'pr list'*) echo '[]';;\n"
+        printf "  *'issue list'*) echo '%s';;\n" "$issues"
+        cat
+        printf 'esac\n'
+    } > "$stub_dir/gh"
+    chmod +x "$stub_dir/gh"
+}
+asn_offers() {
+    PATH="$stub_dir:$PATH" MAINTAINER_STATE="$ofd" MAINTAINER_SLUG=o/r MAINTAINER_REPO=/tmp \
+        MAINTAINER_ACCOUNT=owner MAINTAINER_PROFILE=of python3 "$root/bin/maintainer" offers 2>&1
+}
+asn_row() { grep -E "^$1 " <<<"$out" | head -1; }
+asn_marker='<!-- maintainer: claim-assigned -->'
+asn_gh '[{"number":60,"labels":[{"name":"claimed"}],"assignees":[]}]' <<GHEOF
+  *issues/60/comments*) printf '%s\n' '{"u":"owner","b":"@jo It is yours. ${asn_marker}"}';;
+GHEOF
+out="$(asn_offers)"
+grep -qE '^jo .*working on #60' <<<"$out" && ! grep -q 'never answered' <<<"$out" \
+    && ok "a reply with the assignment marker reads as working, not as an offer nobody answered" \
+    || bad "a marked reply is still read as an unanswered offer: $(asn_row jo)"
+asn_gh '[{"number":60,"labels":[{"name":"claimed"}],"assignees":[]}]' <<GHEOF
+  *issues/60/comments*) printf '%s\n' '{"u":"owner","b":"@jo It is yours."}';;
+GHEOF
+out="$(asn_offers)"
+grep -qE '^jo .*#60 offered and never answered' <<<"$out" \
+    && ok "the same reply without the marker is still an offer" \
+    || bad "an unmarked reply was read as an assignment: $(asn_row jo)"
+asn_gh '[{"number":61,"labels":[{"name":"claimed"}],"assignees":[{"login":"jo"}]}]' <<GHEOF
+  *issues/61/comments*) printf '%s\n' '{"u":"owner","b":"@jo Good catch. It is yours, and I have assigned it to you."}';;
+GHEOF
+out="$(asn_offers)"
+grep -qE '^jo .*working on #61' <<<"$out" && ! grep -q 'never answered' <<<"$out" \
+    && ok "a person GitHub lists as the assignee is working even if they never posted (the #928 shape)" \
+    || bad "the assignee of #61 reads as an unanswered offer: $(asn_row jo)"
+asn_gh '[{"number":62,"labels":[],"assignees":[]}]' <<GHEOF
+  *issues/62/comments*) printf '%s\n' '{"u":"owner","b":"@jo It is yours. ${asn_marker}"}' '{"u":"owner","b":"@jo freeing this <!-- maintainer: claim-released -->"}';;
+GHEOF
+out="$(asn_offers)"
+! grep -qE '^jo ' <<<"$out" && grep -qE 'free to offer:.*#62' <<<"$out" \
+    && ok "a later release ends the assignment: the person holds nothing and the issue is free" \
+    || bad "a released assignment still holds the issue: $(asn_row jo)"
+asn_gh '[{"number":60,"labels":[{"name":"claimed"}],"assignees":[]}]' <<GHEOF
+  *issues/60/comments*) printf '%s\n' '{"u":"owner","b":"@jo It is yours. ${asn_marker}"}' '{"u":"owner","b":"@jo any news?"}';;
+GHEOF
+out="$(asn_offers)"
+grep -qE '^jo .*working on #60' <<<"$out" \
+    && ok "a later plain mention does not turn the assignment back into an offer" \
+    || bad "a follow-up mention undid the assignment: $(asn_row jo)"
+asn_gh '[{"number":60,"labels":[{"name":"claimed"}],"assignees":[]}]' <<GHEOF
+  *issues/60/comments*) printf '%s\n' '{"u":"owner","b":"@jo and @kay one of you takes it. ${asn_marker}"}';;
+GHEOF
+out="$(asn_offers)"
+! grep -qE '^(jo|kay) .*working on' <<<"$out" && grep -q 'AMBIGUOUS #60' <<<"$out" \
+    && ok "a marker on a comment that names two people assigns neither, and the issue stays ambiguous" \
+    || bad "a marker on a two-name comment assigned somebody: $(asn_row jo) $(asn_row kay)"
+asn_gh '[{"number":60,"labels":[{"name":"claimed"}],"assignees":[]}]' <<GHEOF
+  *issues/60/comments*) printf '%s\n' '{"u":"stranger","b":"@jo It is yours. ${asn_marker}"}';;
+GHEOF
+out="$(asn_offers)"
+! grep -qE '^jo ' <<<"$out" \
+    && ok "a marker in somebody else's comment is not the maintainer's word" \
+    || bad "a stranger's comment assigned an issue: $(asn_row jo)"
+
+# A marker on a comment that names two people is not an assignment for either. With nothing else to go on the
+# issue is ambiguous and the ledger holds neither, so the case that tells the guard from the rest needs a pull
+# request by one of them: that answers for them, and the other must still read as an unanswered offer.
+cat > "$stub_dir/gh" <<GHEOF
+#!/usr/bin/env bash
+case "\$*" in
+  *'pr list'*'--state merged'*) echo '[]';;
+  *'pr list'*) echo '[{"number":91,"author":{"login":"jo"},"title":"fix","body":"Closes #66"}]';;
+  *'issue list'*) echo '[{"number":66,"labels":[{"name":"claimed"}],"assignees":[]}]';;
+  *issues/66/comments*) printf '%s\n' '{"u":"owner","b":"@jo and @kay one of you takes it. ${asn_marker}"}';;
+esac
+GHEOF
+chmod +x "$stub_dir/gh"
+out="$(asn_offers)"
+grep -qE '^jo .*working on #66' <<<"$out" && grep -qE '^kay .*#66 offered and never answered' <<<"$out" \
+    && ok "a marker on a two-name comment assigns neither: the one with a pull request works, the other is still an offer" \
+    || bad "a marker on a two-name comment assigned the second person: $(asn_row jo) $(asn_row kay)"
+# A release ends the assignment for good. A later plain mention is a fresh offer, and it must read as one.
+asn_gh '[{"number":60,"labels":[{"name":"claimed"}],"assignees":[]}]' <<GHEOF
+  *issues/60/comments*) printf '%s\n' '{"u":"owner","b":"@jo It is yours. ${asn_marker}"}' '{"u":"owner","b":"@jo freeing this <!-- maintainer: claim-released -->"}' '{"u":"owner","b":"@jo would you like it back?"}';;
+GHEOF
+out="$(asn_offers)"
+grep -qE '^jo .*#60 offered and never answered' <<<"$out" \
+    && ok "an assignment that was released and offered again reads as an offer" \
+    || bad "a released assignment came back with the next mention: $(asn_row jo)"
+
+echo "== settle assigns the holder of a marked reply =="
+std3="$stub_dir/settle-marker"; mkdir -p "$std3"; rm -f "$std3"/assigned*
+cat > "$stub_dir/gh" <<GHEOF
+#!/usr/bin/env bash
+case "\$*" in
+  *'pr list'*) echo '[]';;
+  *'issue list'*) echo '[{"number":63,"labels":[{"name":"claimed"}],"assignees":[]},{"number":64,"labels":[{"name":"claimed"}],"assignees":[]},{"number":65,"labels":[{"name":"claimed"}],"assignees":[{"login":"max"}]}]';;
+  *'-X POST'*issues/63/assignees*) touch "$std3/assigned63"; echo '{}';;
+  *'-X POST'*issues/64/assignees*) touch "$std3/assigned64"; echo '{}';;
+  *'-X POST'*issues/65/assignees*) touch "$std3/assigned65"; echo '{}';;
+  *issues/63*'.assignees'*) [ -f "$std3/assigned63" ] && echo '["kay"]' || echo '[]';;
+  *issues/63/comments*) printf '%s\n' '{"u":"owner","b":"@kay It is yours. ${asn_marker}"}';;
+  *issues/64/comments*) printf '%s\n' '{"u":"owner","b":"@lou It is yours."}';;
+  *issues/65/comments*) printf '%s\n' '{"u":"owner","b":"@max It is yours. ${asn_marker}"}';;
+esac
+GHEOF
+chmod +x "$stub_dir/gh"
+out=$(PATH="$stub_dir:$PATH" MAINTAINER_STATE="$std3" MAINTAINER_SLUG=o/r MAINTAINER_REPO=/tmp \
+      MAINTAINER_ACCOUNT=owner MAINTAINER_PROFILE=st MAINTAINER_POST=on \
+      python3 "$root/bin/maintainer" settle 2>&1); rc=$?
+[ "$rc" = 0 ] && [ -f "$std3/assigned63" ] && grep -q '#63 assigned to kay' <<<"$out" \
+    && ok "a marked reply is assigned without waiting for the person to post, and read back" \
+    || bad "settle did not assign the holder of a marked reply (rc=$rc): $(tr '\n' ' ' <<<"$out" | cut -c1-160)"
+[ ! -f "$std3/assigned64" ] \
+    && ok "an unmarked reply nobody answered is still left alone" \
+    || bad "settle assigned an offer with no marker and no answer"
+[ ! -f "$std3/assigned65" ] \
+    && ok "a marked reply whose holder is already the assignee is not assigned again" \
+    || bad "settle re-assigned an issue that already had its holder"
+
+echo "== every reader of an issue thread walks all of its pages =="
+# Issue #291. GitHub answers `repos/{slug}/issues/N/comments` with its first 30
+# comments unless the caller pages, and six readers did not: `holders` (the merge
+# gate's claim check), the ledger behind `offers` and `offer`, `stale`, the idle
+# time `claims` falls back to, and the read-backs in `offer` and `release`. An
+# offer posted as comment 31 was invisible to all of them, so the gate was told
+# nobody held a long-running issue.
+#
+# The stub below is GitHub's paging, not a canned answer per jq string: it holds
+# raw comments, serves 30 a page, and walks past the first page only when
+# --paginate is passed. A per-row --jq prints one line per row, and an
+# array-building one prints one array per page, which is what real gh does.
+pgd="$stub_dir/paging"; rm -rf "$pgd"; mkdir -p "$pgd"
+cat > "$stub_dir/gh" <<GHEOF
+#!/usr/bin/env python3
+import json, os, re, sys
+d = "$pgd"
+a = sys.argv[1:]
+s = " ".join(a)
+def load(name, default):
+    p = os.path.join(d, name)
+    return json.load(open(p)) if os.path.exists(p) else default
+def field(row, path):
+    for k in path.strip(".").split("."):
+        row = (row or {}).get(k)
+    return row
+def shape(f, row):
+    if f.startswith(".[]."):
+        return field(row, f[4:])
+    out = {}
+    for part in f[f.index("{") + 1:f.rindex("}")].split(","):
+        k, _, v = part.strip().partition(":")
+        out[k.strip()] = field(row, v.strip() or "." + k.strip())
+    return out
+if "pr list" in s:
+    print("[]"); sys.exit(0)
+if "issue list" in s:
+    print(json.dumps(load("issues.json", []))); sys.exit(0)
+if "issue edit" in s:
+    open(os.path.join(d, "edited-" + a[2]), "w").close(); print("ok"); sys.exit(0)
+m = re.search(r"repos/o/r/issues/([0-9]+)(/comments)?\$", " ".join(x for x in a if x.startswith("repos/")))
+if not m:
+    sys.exit(0)
+n = m.group(1)
+if not m.group(2):
+    print("[]" if os.path.exists(os.path.join(d, "edited-" + n)) else json.dumps(load("assignees-" + n + ".json", [])))
+    sys.exit(0)
+rows = load("c" + n + ".json", [])
+if "POST" in a:
+    body = next(x for x in a if x.startswith("body="))[5:]
+    rows.append({"user": {"login": "owner"}, "body": body, "created_at": "2026-12-01T00:00:00Z"})
+    json.dump(rows, open(os.path.join(d, "c" + n + ".json"), "w"))
+    print("{}"); sys.exit(0)
+jq = a[a.index("--jq") + 1].replace(" ", "")
+if ".body" in jq and os.path.exists(os.path.join(d, "fail-body-" + n)):
+    sys.exit(1)
+pages = [rows[i:i + 30] for i in range(0, len(rows), 30)] or [[]]
+if "--paginate" not in a:
+    pages = pages[:1]
+whole = jq.startswith("[") and jq.endswith("]")
+f = jq[1:-1] if whole else jq
+for page in pages:
+    got = [shape(f, r) for r in page]
+    if whole:
+        print(json.dumps(got))
+    else:
+        for g in got:
+            print(json.dumps(g))
+GHEOF
+chmod +x "$stub_dir/gh"
+# $1 = issue, then each comment in order: "+N" for N filler comments from
+# "chatter", or "login|body|created_at" for one comment.
+pg_thread() {
+    python3 - "$pgd/c$1.json" "${@:2}" <<'PY'
+import json, sys
+rows = []
+for c in sys.argv[2:]:
+    if c.startswith("+"):
+        rows += [{"user": {"login": "chatter"}, "body": "+1", "created_at": "2026-01-01T00:00:00Z"}
+                 for _ in range(int(c[1:]))]
+        continue
+    u, b, t = c.split("|")
+    rows.append({"user": {"login": u}, "body": b, "created_at": t})
+json.dump(rows, open(sys.argv[1], "w"))
+PY
+}
+pg_run() { PATH="$stub_dir:$PATH" MAINTAINER_STATE="$pgd" MAINTAINER_SLUG=o/r MAINTAINER_REPO=/tmp \
+           MAINTAINER_ACCOUNT=owner MAINTAINER_PROFILE=pg python3 "$root/bin/maintainer" "$@" 2>&1; }
+now_utc="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+
+# holders: the merge gate's claim check.
+pg_thread 7 +30 "owner|@alice this one is yours|2026-01-02T00:00:00Z"
+out=$(pg_run holders 7); rc=$?
+[ "$rc" = 0 ] && [ "$out" = alice ] \
+    && ok "holders names an offer posted as comment 31, so the gate is told the issue is held" \
+    || bad "holders missed the offer on page 2 of the thread (rc=$rc): [$out]"
+
+# offers: the ledger behind offers and offer.
+printf '%s\n' '[{"number":7,"labels":[],"assignees":[]}]' > "$pgd/issues.json"
+out=$(pg_run offers)
+grep -qE '^alice +1 +1 ' <<<"$out" && ! grep -qE 'free to offer:.*#7' <<<"$out" \
+    && ok "offers counts an offer posted as comment 31 and does not list the issue as free" \
+    || bad "the ledger missed the offer on page 2 of the thread: $(tr '\n' ' ' <<<"$out" | cut -c1-160)"
+
+# stale: the holder answered as comment 31, today.
+pg_thread 7 "owner|@alice this one is yours|2026-01-01T00:00:00Z" +29 "alice|on it, PR soon|$now_utc"
+out=$(pg_run stale 9)
+grep -q 'no hold is older than 9 days' <<<"$out" && ! grep -q 'STALE #7' <<<"$out" \
+    && ok "stale sees a holder's reply posted as comment 31" \
+    || bad "stale reported a hold whose holder answered on page 2: $(tr '\n' ' ' <<<"$out" | cut -c1-160)"
+
+# claims: when the full read fails, the idle time is read again on its own.
+printf '%s\n' '[{"number":7,"title":"t","assignees":[{"login":"alice"}],"updatedAt":"2026-01-01T00:00:00Z","labels":[{"name":"claimed"}]}]' \
+    > "$pgd/issues.json"
+touch "$pgd/fail-body-7"
+out=$(CLAIM_LABEL=claimed pg_run claims)
+rm -f "$pgd/fail-body-7"
+grep -qE '^#7 +alice +0d +active' <<<"$out" \
+    && ok "claims measures idle time from a reply posted as comment 31" \
+    || bad "claims measured idle time from page 1 only: $(grep '#7' <<<"$out" | cut -c1-120)"
+
+# offer: 30 comments already there, so the offer it posts is comment 31.
+printf '%s\n' '[{"number":9,"labels":[],"assignees":[]}]' > "$pgd/issues.json"
+pg_thread 9 +30
+out=$(MAINTAINER_POST=on pg_run offer 9 bob "it fits the parser work you did"); rc=$?
+[ "$rc" = 0 ] && grep -q '#9 offered to bob' <<<"$out" \
+    && ok "offer reads back an offer it posted as comment 31" \
+    || bad "offer posted comment 31 and could not read it back (rc=$rc): $(tr '\n' ' ' <<<"$out" | cut -c1-160)"
+
+# release: the same, for the release marker.
+pg_thread 10 +29 "owner|@carl this one is yours|2026-01-02T00:00:00Z"
+printf '%s\n' '["carl"]' > "$pgd/assignees-10.json"
+rm -f "$pgd/edited-10"
+out=$(MAINTAINER_POST=on pg_run release 10 carl "you said you are busy, so I am freeing it"); rc=$?
+[ "$rc" = 0 ] && grep -q '#10 released from carl, and unassigned' <<<"$out" \
+    && ok "release reads back a release it posted as comment 31" \
+    || bad "release posted comment 31 and could not read it back (rc=$rc): $(tr '\n' ' ' <<<"$out" | cut -c1-160)"
