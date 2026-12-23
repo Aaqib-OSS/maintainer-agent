@@ -36,7 +36,7 @@ case "$*" in
       n=$((n - ${LIST_SHORT:-0}))
       python3 -c 'import json,sys; print(json.dumps([{"number":i+1,"labels":[],"assignees":[]} for i in range(int(sys.argv[1]))]))' "$n" ;;
   *'pr list'*) echo '[]' ;;
-  *'/comments'*) echo '[]' ;;
+  *'/comments'*) ;;   # an empty thread: a per-row --jq prints no line at all
 esac
 GHEOF
 chmod +x "$stub_dir/gh"
@@ -68,6 +68,7 @@ case "$*" in
   *'issue list'*) n=0
       while [ $# -gt 0 ]; do [ "$1" = --limit ] && n="$2"; shift; done
       python3 -c 'import json,sys; print(json.dumps([{"number":i+1,"labels":[],"assignees":[]} for i in range(int(sys.argv[1])-1)]))' "$n" ;;
+  *'/comments'*) ;;
   *) echo '[]' ;;
 esac
 GHEOF
@@ -123,7 +124,8 @@ spread_ok 8 1 4104 3600 "$tsec" && spread_ok 14 1 7182 3600 "$tsec" \
 timer_count=0
 for pe in "$root"/profiles/*/profile.env; do
     case "$pe" in */_template/*) continue ;; esac
-    timer_count=$((timer_count + $(grep -c '^ONCALENDAR_' "$pe")))
+    # `land` takes no host slot and no lock, so it does not queue behind the model runs the spread is for.
+    timer_count=$((timer_count + $(grep '^ONCALENDAR_' "$pe" | grep -vc '^ONCALENDAR_land=')))
 done
 spread_checked=0; spread_bad=""
 for pe in "$root"/profiles/*/profile.env; do
@@ -182,8 +184,14 @@ printf '#!/usr/bin/env bash\nexit 0\n' > "$lw/bin/claude"; chmod +x "$lw/bin/cla
 ln -sf "$(PATH=/usr/local/bin:/usr/bin:/bin command -v flock)" "$lw/bin/flock"
 printf '#!/usr/bin/env bash\nprintf "%%s\\n" "$*" >> "$LW_GH_LOG"\nexit 1\n' > "$lw/bin/gh"; chmod +x "$lw/bin/gh"
 export LW_GH_LOG="$lw/gh.log"
+# XDG_RUNTIME_DIR is this block's own: run.sh keeps its host slot there. Without it the slot went to
+# $HOME/.local/state, which does not exist where the gate runs this suite (a read-only root and
+# HOME=/root), so run.sh refused to start before it asked gh anything and the two gh-count cases
+# below failed in every magent shell verify (#393). On a host it also queued the block behind a live run.
+mkdir -p "$lw/run"
 lw_run() {  # env assignments as arguments
     env PATH="$lw/bin:$PATH" MAINTAINER_STATE_DIR="$lw/state" MAINTAINER_REPO_PATH="$lw/repo" \
+        XDG_RUNTIME_DIR="$lw/run" \
         MAINTAINER_SETTINGS="$lw/settings.json" MAINTAINER_GH_BACKOFF=0 "$@" \
         timeout 60 bash "$root/lib/run.sh" sysknife review 2>&1; }
 exec 8>"$lw/state/run.lock"; flock 8

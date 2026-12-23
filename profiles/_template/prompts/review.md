@@ -1,11 +1,26 @@
 # Task: review every open pull request
 
 Read the context block at the end first. It lists what moved since your last
-review run. A PR whose head has not moved since you reviewed it gets nothing.
+review run. A PR whose head has not moved since you reviewed it gets nothing, unless
+`maintainer attempts retry` lists a `verify` line for it.
 Run `maintainer lease check <pr>` before you post on one, and skip a PR it
 reports as leased, saying so in the report.
 `maintainer reviewed <pr>` lists what this account already said at the head now
 and the lease, so use it instead of a hand-built loop over reviews and comments.
+
+Run `maintainer attempts retry` once, before the first PR. It prints
+`verify #<pr> <head> (<why>)` for each open PR whose last verify of that head
+stopped on a fault of the gate (a killed container, a missing tool, a failed
+fetch, no suite for the change) when the gate has changed since, and for each
+one it just brought up to date: it updates a BEHIND PR that has no blocking item
+through `maintainer-merge update`, under that verb's own conditions, and says
+what the gate refused. Verify each listed head again the usual way and approve
+it under the usual rule. A PR whose last verify ended on a verdict about the
+change (its test fails, its guard does not bite, or it passed) is never listed:
+the head has to move first. When the run ends, `maintainer attempts settle`
+posts the one comment that says which fault was fixed, in which version, and the
+result at the head. It posts nothing when the repeat ended the way the first
+attempt did.
 
 Two lines there answer different questions, and only one of them is yours.
 `main moved <old> -> <new> ... commit(s) YOU HAVE NOT REVIEWED` is the range
@@ -67,24 +82,28 @@ without a receipt that somebody watched a guard go red at this head.
 ```sh
 maintainer-merge verify <pr> <head-sha> "<test filter>" "<sed mutation>"
 gh pr review <pr> --approve
-maintainer-merge update <pr>     # only when merge says BEHIND
+maintainer-merge update <pr>     # BEHIND, or a required check red against an old base
 maintainer-merge merge  <pr>     # once the checks are green again
 ```
 
-The order is verify, approve, update if BEHIND, wait for green, merge.
+The order is verify, approve, update if BEHIND, wait for green, merge. A profile that
+lists the `land` task does the last three itself: every twenty minutes, without a model, it
+merges any pull request the gate accepts, and when none is ready it updates one BEHIND
+pull request, and posts the approval again at the new head, but only when the update merged
+nothing but the base branch into the approved head (the new head is a merge of that head with a
+commit on the base branch, with exactly the tree git makes of that merge). Your part then ends at the approval. A pull request with a receipt at its head
+and no blocking item is approved in the same run: never leave it at COMMENTED for a check
+you promised yourself.
 
-An approved pull request that is only BEHIND its base is brought up to date with
-`maintainer-merge update <pr>`, never with `gh pr update-branch` or the "Update
-branch" button, and the next run, or this one once the checks are green, merges
-it. `update` refuses a Dependabot pull request (use `maintainer deps rebase`), a
-conflict, a head with no receipt and a fork whose author has not allowed
-maintainer edits, and it never approves. Exit 3 has three causes, and the message
-names which: "the author must press Update branch" (say so in the report),
-"another actor holds the merge window" (name the holder and leave the pull
-request for a later run, because the window frees itself), or
-"this branch uses a merge queue" (nothing to update: the queue builds each group
-on the base branch, so say so in the report and leave the pull request). `merge`
-exits 3 for the window too.
+Updating by hand is `maintainer-merge update <pr>`, never `gh pr update-branch` or
+the "Update branch" button. `update` refuses a Dependabot pull request (use
+`maintainer deps rebase`), a conflict, a head with no receipt and a fork whose author has
+not allowed maintainer edits. Exit 3 has two causes, and the message names which:
+"the author must press Update branch" (say so in the report) or
+"another actor holds the merge window" (name the holder and leave the pull request for a
+later run, because the window frees itself). `merge` exits 3 for the window too. When `land` updated a pull request and the
+new head holds more than a merge of the base branch, its pass says "approval NOT carried":
+read that diff, then approve or leave it.
 
 On a base branch with a merge queue `merge` enqueues the pull request and reads it
 until GitHub says `MERGED`, which can take minutes. `enqueued #N` is not a merge:
@@ -113,6 +132,10 @@ It prints one block per open Dependabot pull request and ends each with one
   Dependabot's branch stops it rebasing that pull request for good, and the wall
   denies the verb. `maintainer-merge update` refuses a Dependabot pull request
   for the same reason.
+- `recreate`: a rebase went unanswered past `DEPS_REBASE_WAIT_HOURS`. Run
+  `maintainer deps recreate <pr>`. It posts `@dependabot recreate` once and reads it
+  back. The `land` timer does the same, so the comment may already be there: say so
+  in one line and move on.
 - `wait`: CI is still running, or a rebase is asked for and Dependabot has not
   pushed. One line in the report.
 - `investigate <check>`: read that check's log (`gh run view <run> --log-failed`)

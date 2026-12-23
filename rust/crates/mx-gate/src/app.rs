@@ -468,7 +468,11 @@ fn run_inner(
             scripts.pypi_verifier.clone(),
         );
         let classifier = crate::deps::RealClassifier::new(&deps_proc, scripts.classifier.clone());
-        let whole = crate::deps::RealWholeFile::new(&deps_proc, scripts.pip_files.clone());
+        let whole = crate::deps::RealWholeFile::new(
+            &deps_proc,
+            scripts.pip_files.clone(),
+            scripts.uv_lock.clone(),
+        );
         let now = || stamps.stamp();
         let wiring = crate::deps::Wiring {
             ports: crate::deps::DepsPorts {
@@ -594,6 +598,18 @@ mod tests {
             ("GIT_AUTHOR_NAME", "n"),
         ]));
         assert_eq!(names(&env), ["GIT_AUTHOR_NAME"]);
+    }
+
+    #[test]
+    fn a_helper_finds_the_gates_recipes_through_home_and_profile_dir() {
+        // `maintainer attempts record` fingerprints the verify.d recipes; it finds them through the
+        // same variables `suite_dir` reads, so a child must receive both.
+        let env = child_env(&vars(&[
+            ("HOME", "/h"),
+            ("MAINTAINER_PROFILE", "magent"),
+            ("PROFILE_DIR", "/p"),
+        ]));
+        assert_eq!(names(&env), ["HOME", "MAINTAINER_PROFILE", "PROFILE_DIR"]);
     }
 
     #[test]
