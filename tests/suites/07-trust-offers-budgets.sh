@@ -480,6 +480,17 @@ grep -q 'sort -u' "$root/platform/linux/alert.sh" \
     && ok "and writes it once, not once per matching glob" \
     || bad "both state globs match the same directory, so alerts are double-counted"
 sc_end; fi
+grep -Fxq 'OnFailure=maintainer-alert@%i.service' "$root/platform/linux/maintainer@.service" \
+    && ok "OnFailure forwards the bare profile-task instance" \
+    || bad "OnFailure must pass %i to the alert unit"
+alert_home="$stub_dir/alert-home"
+alert_state="$alert_home/.local/state"
+mkdir -p "$alert_state/sysknife-maint" "$alert_state/magent-maint"
+HOME="$alert_home" MAINTAINER_NOTIFY=off bash "$root/platform/linux/alert.sh" sysknife-review \
+    && grep -qF 'ALERT sysknife-review:' "$alert_state/sysknife-maint/logs/alerts.log" \
+    && [ ! -e "$alert_state/magent-maint/logs/alerts.log" ] \
+    && ok "a sysknife failure only alerts sysknife" \
+    || bad "the alert did not reach exactly the failing profile"
 grep -q 'ExecStart=%h/.local/share/maintainer/alert.sh' "$root/platform/linux/maintainer-alert@.service" \
     && ok "the unit calls a script rather than quoting shell into ExecStart" \
     || bad "systemd refuses the inline version with Unbalanced quoting"
@@ -1122,3 +1133,9 @@ grep -q 'COST_DAY_MAX_USD has no # reason: comment' <<<"$cg_m" \
     && ok "a limit whose reason line is gone is named" \
     || bad "the reason check passed a limit with no reason: $(head -2 <<<"$cg_m" | tr '\n' ' ')"
 rm -f "$cg_copy"
+echo "== settle takes only --dry-run and refuses other arguments =="
+# Only this line runs tests/test_settle_args.py. The count is asserted because a file that selects no test also exits 0.
+settle_out="$(MX_TREE="$root" python3 -B "$suite_root/tests/test_settle_args.py" 2>&1)"; settle_rc=$?
+[ "$settle_rc" = 0 ] && grep -q '^Ran 2 tests' <<<"$settle_out" \
+    && ok "settle --dry-run posts nothing and --help is refused (2 cases)" \
+    || bad "settle argument cases failed (rc=$settle_rc, tests/test_settle_args.py): $(printf '%s' "$settle_out" | tail -3 | tr '\n' ' ' | cut -c1-160)"
