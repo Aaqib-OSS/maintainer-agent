@@ -10,8 +10,65 @@ middle digit.
 
 ## [Unreleased]
 
+### Changed
+
+- **`CLAIM_STALE_DAYS` is gone; `claims` reads `STALE_HOLD_DAYS` (#431).** With 7 days for one and 9 for the other,
+  `claims` asked for a check-in on days 7 and 8 of a quiet hold while `stale` did not name it.
+
 ### Fixed
 
+- **`claims` no longer asks for a check-in on a hold whose holder has an open pull request for it (#431).** It read
+  only the age of the holder's last comment, so #251 read as stale with PR #391 waiting on a review. It now
+  prints `active; working in PR #N`, and `stale` skips the same hold as before.
+
+## [0.14.5] - 2026-12-27
+
+### Added
+
+- **`maintainer repair-images`: a verify image whose recipe changed is rebuilt (#414).** `verify` never built and
+  `maintainer-doctor` only printed the command, so mojo-dllm spent six runs on "required tool is missing" with one
+  pull request held. With `SELF_REPAIR=on` the model-free `land` pass now builds a `localhost/` image whose
+  `maintainer.recipe` label differs from the installed recipe, or that is missing. It builds to a side tag under a
+  memory cap, runs the suite's tools and its `suite_smoke` with no network as the suite's user, and moves the live
+  name only after both pass, keeping the old image as `:prev`. One attempt per recipe per six hours, none below the
+  disk floor, one build at a time, and a `NO_SELF_REPAIR` file in the state directory stops every self-repair verb.
+  It reads recipes from the installed profile and never from `PROFILE_DIR`.
+- **`maintainer close <issue> --commit <sha> --body-file <file>` (#421).** An issues run could find that a merged
+  commit fixed an issue and had no way to close it, because `gh issue close` is denied. The verb refuses unless the
+  commit is on the default branch and named in the comment, the issue is open, nobody holds it (assignee, claim
+  label or an unreleased offer in the thread) and no open pull request closes it.
+
+### Changed
+
+- **`land` follows an author's own "Update branch".** The head moved past the approval, so the pull request waited
+  for a model run that had nothing new to read. The approval is now carried under the same rule as `land`'s own
+  updates, and a `BEHIND` fork without maintainer edits is asked once per head to press the button.
+
+### Fixed
+
+- **`settle --dry-run` and `settle --help` no longer assign anyone (#124).** The verb ignored its arguments, so both
+  ran the real assignment with `POST=on`. `--dry-run` names the assignments and any other argument is refused.
+- **A bad line no longer ends the `maintainer-mcp` session (#443).** Text that is not JSON, a batch, bytes that are
+  not UTF-8 and a `uri` that is not a string each get an error reply, and the next request is answered.
+- **A failed run alerts only its own profile (#202).** The run unit passed `%n` to the alert unit, so every failure
+  was logged for all profiles and the popup named a unit that does not exist. It passes `%i` now.
+- **`install --rollback` refuses when an installed program or its saved original cannot be read (#283).** It names the
+  file and leaves it and `RUST_STAMP` as they are.
+- **A `uv.lock` fork whose two entries of one package both move goes to a person (#401).** The classifier kept one
+  version per name, so a semver-major move could drop out before the `DEPS_AUTOMERGE` check.
+- **`settle` skips a holder whose only answer is an open pull request (#402).** GitHub drops that assignee, so every
+  run printed `NOT assigned` and exited 1 until the pull request merged.
+- **`attempts retry` lists a held pull request that has no attempt record, and no longer asks `update` for a
+  `BEHIND` one with only a `COMMENTED` review (#432).** It says when the author has to merge `main` first.
+- **The suite inherited a timer run's environment (#438).** With `TRIGGER_TIMER_REALTIME_USEC` set, each `run.sh`
+  a case started slept 930 s as a late catch-up, and exported settings failed other cases. `run-tests.sh` unsets
+  them, and suite 01 runs those lines with the variables set.
+- **The suite waited an hour per case while a timer run was live.** Two run-lease cases used the machine's own host
+  slot under `XDG_RUNTIME_DIR`, so they queued behind the live run for `LOCK_WAIT` and then failed. Both now keep
+  the slot in the case's own directory.
+- **The mojo and python verify images could not be used by their suites (#413 follow-up).** `podman build` writes a
+  file fetched by `ADD` as 0600 owned by root and the suite runs as the host user, so `uv.lock` read as
+  "Permission denied". The recipes now set 0644, and a test requires it of every `ADD` from a URL.
 - **Every reader of an issue thread reads all of it (#291).** GitHub answers an issue's comments with the first 30
   unless the caller pages, and six readers in `bin/maintainer` did not: `holders`, the ledger behind `offers` and
   `offer`, `stale`, the idle time `claims` falls back to, and the read-backs in `offer` and `release`. An offer posted
@@ -2314,7 +2371,8 @@ since 2026-09-02 and this repository since 2026-09-03.
 - `maintainer-repo prune` and `maintainer-merge merge` honour `POST=off`. Both
   write from inside a script, where no deny rule can see them.
 
-[Unreleased]: https://github.com/agentsmith-tools/maintainer-agent/compare/v0.14.4...HEAD
+[Unreleased]: https://github.com/agentsmith-tools/maintainer-agent/compare/v0.14.5...HEAD
+[0.14.5]: https://github.com/agentsmith-tools/maintainer-agent/releases/tag/v0.14.5
 [0.14.4]: https://github.com/agentsmith-tools/maintainer-agent/releases/tag/v0.14.4
 [0.14.3]: https://github.com/agentsmith-tools/maintainer-agent/releases/tag/v0.14.3
 [0.14.2]: https://github.com/agentsmith-tools/maintainer-agent/releases/tag/v0.14.2

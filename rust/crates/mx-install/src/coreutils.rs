@@ -18,7 +18,12 @@ use std::fs::{self, File, OpenOptions};
 use std::io::{self, ErrorKind};
 use std::os::unix::fs::{DirBuilderExt, MetadataExt, OpenOptionsExt, PermissionsExt, symlink};
 use std::path::{Path, PathBuf};
+#[cfg(not(target_os = "linux"))]
+use std::sync::Mutex;
 use std::time::SystemTime;
+
+#[cfg(not(target_os = "linux"))]
+static UMASK_LOCK: Mutex<()> = Mutex::new(());
 
 /// What a command did: its status and the lines it printed on standard error.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -57,8 +62,37 @@ pub fn strerror(error: &io::Error) -> String {
 }
 
 /// The caller's umask.
+///
+/// Linux exposes this value in procfs, so reading it does not briefly change the
+/// process-wide mask while another test thread may be creating a file.
+///
+/// # Panics
+///
+/// Panics if `/proc/self/status` cannot be read or does not contain a valid octal
+/// `Umask` field.
+#[cfg(target_os = "linux")]
 #[must_use]
 pub fn umask() -> u32 {
+    let status = fs::read_to_string("/proc/self/status")
+        .expect("cannot read the process umask from /proc/self/status");
+    let mask = status
+        .lines()
+        .find_map(|line| {
+            let (name, value) = line.split_once(':')?;
+            (name == "Umask").then_some(value.trim())
+        })
+        .and_then(|value| u32::from_str_radix(value, 8).ok())
+        .expect("process status does not contain a valid Umask field");
+    mask & 0o777
+}
+
+/// The caller's umask on platforms without a read-only process interface.
+///
+/// Serialize readers so they cannot restore each other's temporary mask.
+#[cfg(not(target_os = "linux"))]
+#[must_use]
+pub fn umask() -> u32 {
+    let _guard = UMASK_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
     let old = rustix::process::umask(rustix::fs::Mode::empty());
     rustix::process::umask(old);
     old.bits() & 0o777

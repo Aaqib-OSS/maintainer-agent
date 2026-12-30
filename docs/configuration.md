@@ -34,8 +34,7 @@ same file, so a number is changed in one place.
 | `CATCHUP_SPREAD_SECONDS` | 0 | seconds over which a timer that fired late (more than `RandomizedDelaySec` plus `AccuracySec` after the time systemd set it for) spreads its start. The offset is fixed per profile and task. 0 turns it off. Together with `LOCK_WAIT` it must stay below the unit's `TimeoutStartSec` |
 | `RETENTION_DAYS` | 90 | days `maintainer gc` keeps logs and drafts. Minimum 1: `gc` refuses 0 or a negative value, which would delete every log and draft. `runs/` and `index.md` are never pruned |
 | `REPORT_MIN_LINES` | 3 | non-empty lines a run report needs below its heading before `finish` indexes it; `lib/preamble-core.md` asks a quiet run for exactly this many |
-| `CLAIM_STALE_DAYS` | 7 | days of silence after which `maintainer claims` marks a claim stale |
-| `STALE_HOLD_DAYS` | 9 | days of silence after which `maintainer stale` names a hold |
+| `STALE_HOLD_DAYS` | 9 | days of silence after which `maintainer stale` names a hold and `maintainer claims` marks it stale |
 | `FIXUP_QUIET_DAYS` | 10 | days an author must be silent after a review before `maintainer stalled` lists the pull request and `maintainer-repo fixup` may act on it |
 | `FIXUP_NOTICE_DAYS` | 5 | days between the heads-up comment and the fixup push. Covers the slowest comment reply seen on sysknife (4.0 days) |
 | `FIXUP_MAX_LINES` | 20 | most lines, added plus deleted, a fixup patch may change. Five times the 4 lines each past test-count edit changed |
@@ -51,6 +50,9 @@ same file, so a number is changed in one place.
 | `DOCTOR_LEASE_HOURS` | 12 | hours since a lease was last renewed before `maintainer-doctor` warns that it was forgotten |
 | `OPENCODE_MODEL` | groq/openai/gpt-oss-120b | model the opencode backend uses when the profile names a Claude model |
 | `DEPS_AUTOMERGE` | minor | which green Dependabot bumps `maintainer deps` sends to `verify`: `none`, `patch` (every member semver-patch) or `minor` (patch or minor). A Docker digest bump that keeps its image and tag has no semver class and passes at `patch` and `minor`. A semver-major member always goes to a person |
+| `IMAGE_RETRY_SECONDS` | 21600 | seconds `maintainer repair-images` waits before it tries the same recipe again |
+| `IMAGE_BUILD_TIMEOUT` | 3600 | seconds one image build of `repair-images` may run before it is killed |
+| `IMAGE_BUILD_MEMORY` | 8g | memory cap of that build, set on the `systemd-run --user --scope` it runs in. Without a user scope the build runs uncapped and says so |
 | `LAND_INFLIGHT_SECONDS` | 3600 | seconds during which a started check of an approved pull request counts as still running for `maintainer land`, which updates no other pull request meanwhile. A pending check counts whatever its age |
 | `DEPS_REBASE_WAIT_HOURS` | 6 | hours an unanswered `@dependabot rebase` may stand before `maintainer deps` stops waiting: the next step is one `@dependabot recreate`, and a recreate unanswered for as long again goes to a person |
 | `DEPS_UNKNOWN_READS` | 3 | reads `maintainer deps` makes of a merge state GitHub answers `UNKNOWN`, before it reports it |
@@ -80,6 +82,13 @@ command that prints the profile's test count, run in the scratch clone by
 It must count statically (`grep -c`, `find | wc -l`), because it runs over a
 contributor's tree: a command that builds or runs their tests runs their code.
 With it unset, a `test-count` item is refused.
+
+`SELF_REPAIR` is the other one: `on` lets the runner repair its own tracker state and verify images (`unclaim`,
+`edit-body`, `repair-images`, the last also run by `land`), and anything else, the default, leaves them to a person.
+It is read from the deployed `profile.env` alone, so an environment variable cannot turn it on. A file named
+`NO_SELF_REPAIR` in the profile's state directory stops all of them at once. `repair-images` builds from the installed
+`verify.d` recipes, never from `PROFILE_DIR`; a suite can declare `suite_smoke`, a command the new image has to pass
+before the live name moves to it.
 
 ## Environment variables that are not defaults
 
